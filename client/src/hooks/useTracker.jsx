@@ -61,6 +61,27 @@ export function TrackerProvider({ user, children }) {
   );
 }
 
+// Shows someone else's entries through the same components. The look stays the viewer's
+// own, but the captions are the owner's, since the numbers are too.
+export function SharedTracker({ state, dispatch, canEdit, children }) {
+  const tracker = useTracker();
+  const { captionSet, levelCaptions } = state.settings;
+  const settings = { ...tracker.state.settings, captionSet, levelCaptions };
+  return (
+    <TrackerContext
+      value={{
+        ...tracker,
+        state: { ...state, settings },
+        dispatch,
+        isShared: true,
+        isReadOnly: !canEdit,
+      }}
+    >
+      {children}
+    </TrackerContext>
+  );
+}
+
 export function useTracker() {
   const tracker = useContext(TrackerContext);
   if (!tracker) throw new Error('useTracker must be used inside TrackerProvider');

@@ -2,7 +2,7 @@ import { checkInTimes, DEFAULT_CHECK_IN, dueCheckIns } from './checkIns.js';
 import { countDays, daysInMonths, periodsOn } from './periods.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readableInk, severityShade } from './color.js';
+import { levelShade, readableInk, severityShade } from './color.js';
 import { reducer } from './reducer.js';
 import {
   CAPTION_SETS,
@@ -158,4 +158,10 @@ test('check-ins after a dose stop at the limit', () => {
   assert.equal(answer(0), noon + 3_600_000);
   // A medicine's own limit wins.
   assert.equal(answer(0, 1), null);
+});
+
+test('levels run from green through yellow to red', () => {
+  assert.equal(levelShade(0), '#4fae6a');
+  assert.equal(levelShade(5), '#f5cf47');
+  assert.equal(levelShade(10), '#b3261e');
 });

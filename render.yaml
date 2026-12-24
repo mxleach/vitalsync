@@ -18,3 +18,5 @@ services:
         sync: false # Render asks for these when you deploy
       - key: RESEND_API_KEY
         sync: false
+      - key: EMAIL_FROM
+        sync: false

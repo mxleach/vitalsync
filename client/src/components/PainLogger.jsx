@@ -5,8 +5,7 @@ import { Field } from './Field';
 import LabelEditor from './LabelEditor';
 import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
-import SeverityBar from './SeverityBar';
-import SeverityDial from './SeverityDial';
+import PainGauge from './PainGauge';
 
 export default function PainLogger({ initialLabelId, onNavigate }) {
   const { state, dispatch, notify } = useTracker();
@@ -18,26 +17,35 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
 
   const label = labels.find((l) => l.id === labelId) ?? labels[0];
   const color = label?.color ?? NO_LABEL_COLOR;
-  const Gauge = state.settings.gauge === 'bar' ? SeverityBar : SeverityDial;
 
-  function save(nextView) {
-    const entry = {
-      id: crypto.randomUUID(),
-      at: Date.now(),
-      level,
-      labelId: label?.id ?? null,
-      note: note.trim(),
-    };
-    dispatch({ type: 'painAdded', entry });
-    notify(`${label?.name ?? 'Pain'} logged at ${level}`);
+  function add(fields, message, nextView) {
+    dispatch({
+      type: 'painAdded',
+      entry: { id: crypto.randomUUID(), at: Date.now(), note: note.trim(), ...fields },
+    });
+    notify(message);
     onNavigate(nextView);
   }
+
+  const save = (nextView) =>
+    add(
+      { level, labelId: label?.id ?? null },
+      `${label?.name ?? 'Pain'} logged at ${level}`,
+      nextView,
+    );
+  const saveNoPain = () =>
+    add({ level: 0, labelId: null }, 'No pain logged. Glad to hear it.', 'calendar');
 
   return (
     <div className="logger">
       <section>
         <h1>How bad is it right now?</h1>
-        <Gauge color={color} value={level} caption={label?.name} onChange={setLevel} />
+        <PainGauge
+          color={color}
+          value={level}
+          caption={label?.name}
+          onChange={setLevel}
+        />
         <LevelGuide color={color} value={level} onChange={setLevel} />
       </section>
       <section>
@@ -70,6 +78,9 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
           </button>
           <button className="button" onClick={() => save('medicines')}>
             Save and log a medicine
+          </button>
+          <button className="text-button" onClick={saveNoPain}>
+            No pain today
           </button>
         </div>
       </section>

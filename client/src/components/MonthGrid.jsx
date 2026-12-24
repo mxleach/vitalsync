@@ -1,45 +1,44 @@
+import { useAuth } from '@/hooks/useAuth';
 import { useLabels } from '@/hooks/useLabels';
+import { useShade } from '@/hooks/useShade';
 import { useTracker } from '@/hooks/useTracker';
-import { readableInk, severityShade } from '@/lib/color';
-import { approximateLevel, averageLevel, periodsOn } from '@/lib/periods';
+import { readableInk } from '@/lib/color';
+import { summarizeDay } from '@/lib/days';
 import { dayKey, timestampFor, WEEKDAYS } from '@/lib/time';
 
-const MAX_DOTS = 4;
-const highest = (list, levelOf) =>
-  list.reduce((top, item) => (!top || levelOf(item) > levelOf(top) ? item : top), null);
+const MAX_DOTS = 3;
 
 // Stripes mark a level filled in from memory.
 const striped = (shade) =>
   `repeating-linear-gradient(135deg, ${shade} 0 5px, color-mix(in srgb, ${shade} 84%, white) 5px 10px)`;
 
-function Day({ day, isPicked, isFuture, onSelect }) {
-  const { state, now } = useTracker();
+function Day({ day, only, isPicked, isFuture, onSelect }) {
+  const { user } = useAuth();
+  const { state, now, isShared } = useTracker();
   const { labelFor } = useLabels();
-  const logged = highest(
-    state.painEntries.filter((e) => dayKey(e.at) === day),
-    (e) => e.level,
-  );
-  const recalled = highest(periodsOn(state.periods, day), averageLevel);
-  const doseCount = state.doses.filter(
-    (d) => dayKey(d.takenAt) === day && d.status === 'taken',
-  ).length;
-
-  const shown = logged ?? recalled;
-  const text = logged ? logged.level : recalled && approximateLevel(recalled);
-  const shade =
-    shown &&
-    severityShade(
-      labelFor(shown.labelId).color,
-      logged ? logged.level : averageLevel(recalled),
-    );
+  const { shadeFor } = useShade();
+  const { entries, recalled, levels, average, worst } = summarizeDay(state, day, only);
+  const shown = state.settings.dayLevel === 'worst' ? worst : average;
+  const shade = shown && shadeFor(labelFor(shown.labelId).color, shown.level);
+  const isRecalled = entries.length === 0;
+  const doses = state.doses.filter((d) => dayKey(d.takenAt) === day);
+  const tookMedicine = doses.some((d) => d.status === 'taken');
+  const helper = [...entries, ...recalled, ...doses]
+    .flatMap((e) => [e.editedBy, e.addedBy])
+    .find((credit) => credit && (isShared || credit.id !== user?.id));
+  const labels = [...new Set([...entries, ...recalled].map((e) => e.labelId))]
+    .filter(Boolean)
+    .map(labelFor);
   const summary = [
     new Date(timestampFor(day, '12:00')).toLocaleDateString([], {
       month: 'long',
       day: 'numeric',
     }),
-    shown &&
-      `${labelFor(shown.labelId).name} ${logged ? `${text} of 10` : `about ${averageLevel(recalled)} of 10, from memory`}`,
-    doseCount > 0 && `${doseCount} taken`,
+    shown && `${shown.level} of 10${isRecalled ? ', from memory' : ''}`,
+    levels.length > 1 && `worst ${worst.level}`,
+    ...labels.map((l) => l.name),
+    tookMedicine && 'medicine taken',
+    helper && `changed by ${helper.name}`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -54,24 +53,43 @@ function Day({ day, isPicked, isFuture, onSelect }) {
       aria-disabled={isFuture || undefined}
       style={
         shown && {
-          background: logged ? shade : striped(shade),
+          background: isRecalled ? striped(shade) : shade,
           color: readableInk(shade),
         }
       }
       onClick={onSelect && (() => onSelect(day))}
     >
       <span>{Number(day.slice(-2))}</span>
-      {shown && <strong>{text}</strong>}
+      {shown && <strong>{shown.level}</strong>}
       <span className="dots">
-        {Array.from({ length: Math.min(doseCount, MAX_DOTS) }, (_, i) => (
-          <i key={i} />
+        {labels.slice(0, MAX_DOTS).map((l) => (
+          <i key={l.id} style={{ background: l.color }} />
         ))}
+        {tookMedicine && <i className="pill" />}
       </span>
+      {helper && <span className="helper">{helper.name[0].toUpperCase()}</span>}
+      {entries.length > 1 && (
+        <span className="day-strip">
+          {entries.map((e) => (
+            <i
+              key={e.id}
+              style={{ background: shadeFor(labelFor(e.labelId).color, e.level) }}
+            />
+          ))}
+        </span>
+      )}
     </button>
   );
 }
 
-export default function MonthGrid({ month, picked, selecting, gridProps, onSelect }) {
+export default function MonthGrid({
+  month,
+  only,
+  picked,
+  selecting,
+  gridProps,
+  onSelect,
+}) {
   const { now } = useTracker();
   const dayCount = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const days = Array.from({ length: dayCount }, (_, i) =>
@@ -90,6 +108,7 @@ export default function MonthGrid({ month, picked, selecting, gridProps, onSelec
         >
           <Day
             day={day}
+            only={only}
             isPicked={Boolean(picked) && picked.start <= day && day <= picked.end}
             isFuture={selecting && day > dayKey(now)}
             onSelect={onSelect}

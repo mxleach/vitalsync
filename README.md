@@ -4,10 +4,11 @@ A pain and medicine tracker for people with chronic conditions. Log how bad it i
 
 ## What it does
 
-- Log pain on a dial or bar that shades in the label's own color
+- Log pain on a dial or bar that runs from green to red, or in shades of the label's own color
 - Medicine reminders, as-needed doses, and check-ins on how you felt after
 - Check-ins on a schedule for each thing you're tracking
 - A shaded calendar, with Hindsight for filling in past days or months from memory
+- Sharing, so family or friends can look in or help log, with their own login
 - Accounts that sync across devices and keep working offline
 - An iPhone Home Screen widget
 
@@ -20,7 +21,7 @@ client/   React app (Vite)
   src/components/  the screens and their parts
 server/   Express API (Mongoose)
   src/models/      one collection per kind of record
-  src/routes/      accounts, saved entries, widget summary
+  src/routes/      accounts, saved entries, sharing, widget summary
 widget/   the Scriptable widget
 ```
 
@@ -33,8 +34,19 @@ Changes show right away and save in the background. `client/src/lib/sync.js` com
 | `GET`, `PATCH`, `DELETE /api/auth/me`                     | Who's logged in, change the name, delete the account and its entries |
 | `GET /api/tracker`                                        | Everything the person has saved                                      |
 | `PATCH /api/tracker`                                      | Save what changed                                                    |
+| `GET`, `POST /api/shares`                                 | List who can see whose log, make an invite                           |
+| `POST /api/shares/invite`, `/accept`                      | Look up an invite, use it                                            |
+| `PATCH`, `DELETE /api/shares/:id`                         | Change what's shown, stop sharing                                    |
+| `PATCH /api/shares/:id/log`                               | Add or change entries, with edit access                              |
+| `GET /api/shares/:id/log`                                 | Read a log someone shared                                            |
 | `POST`, `DELETE /api/widget/token`                        | Make or revoke the widget key                                        |
 | `GET /api/widget/summary`                                 | Read-only summary for the widget                                     |
+
+Someone with edit access can add and change entries but only delete their own. The server writes their name on each change, so it can't be faked.
+
+A day's number is its average, worked out per label, and the worst label wins. Settings can switch it to the worst level. Nearby days and medicines never change it.
+
+Invite links work once and expire after 7 days. Only their hash is stored. Notes stay private unless the owner turns them on, and the server leaves out anything that isn't shared.
 
 Passwords are hashed with bcrypt. Sessions are signed, HTTP-only cookies. The widget key is stored as a hash and can only read the summary.
 
@@ -60,9 +72,10 @@ Render's free server sleeps after 15 minutes without visitors and takes about a 
 
 ## Confirmation emails
 
-New accounts get an email with a link to confirm the address. People can use the app before confirming. On your computer the email prints in the terminal. To send real ones, make a key at resend.com and set `RESEND_API_KEY`.
+New accounts get an email with a link to confirm the address. People can use the app before confirming. On your computer the email prints in the terminal. The live site only sends them, or asks people to confirm, when both of these are set:
 
-Without a domain, Resend only delivers to the address you signed up to Resend with. To email anyone else, verify a domain there and set `EMAIL_FROM`, like `VitalSync <hello@yourdomain.com>`.
+- `RESEND_API_KEY`: a key from resend.com
+- `EMAIL_FROM`: an address on a domain you verified there, like `VitalSync <hello@yourdomain.com>`
 
 ## Put it on an iPhone
 
@@ -71,8 +84,8 @@ Without a domain, Resend only delivers to the address you signed up to Resend wi
 **Widget:**
 
 1. Install Scriptable from the App Store. It's free.
-2. Add a new script and paste in `widget/vitalsync-widget.js`. Change `APP_URL` to your site's address.
-3. In VitalSync, go to Settings > iPhone widget and make a key.
+2. In VitalSync, go to Settings > iPhone widget. Copy the script into a new Scriptable script. Your site's address is already filled in.
+3. Make a key in the same place.
 4. Run the script once and paste the key.
 5. Long-press the Home Screen, add a Scriptable widget, then edit it and choose your script.
 

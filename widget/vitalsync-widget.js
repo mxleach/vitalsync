@@ -1,5 +1,5 @@
 // VitalSync widget for Scriptable, a free iPhone app that runs JavaScript widgets.
-// Setup steps are in the README.
+// Setup steps are in VitalSync, under Settings > iPhone widget.
 
 const APP_URL = 'https://YOUR-APP.onrender.com';
 
@@ -9,7 +9,6 @@ const TIMEOUT_SECONDS = 20; // the free server can be asleep, so fall back to th
 const REFRESH_MINUTES = 20;
 
 const MINUTE = 60 * 1000;
-const NO_LABEL = { name: 'Pain', color: '#7b8088' };
 const TEXT = Color.dynamic(new Color('#16181d'), new Color('#eeeff2'));
 const MUTED = Color.dynamic(new Color('#5d626c'), new Color('#a2a7b1'));
 const GROUND = Color.dynamic(new Color('#ffffff'), new Color('#121316'));
@@ -20,7 +19,7 @@ async function askForKey() {
   const alert = new Alert();
   alert.title = 'Connect VitalSync';
   alert.message =
-    'In VitalSync, open Settings, tap "Make a widget key", then paste it here.';
+    'In VitalSync, open Settings, then iPhone widget. Make a key and paste it here.';
   alert.addSecureTextField('Widget key');
   alert.addAction('Connect');
   alert.addCancelAction('Cancel');
@@ -82,14 +81,23 @@ function nextMedicine({ medicines, doses }, now) {
   return upcoming.sort((a, b) => a.at - b.at)[0];
 }
 
-// The same shading as the app: the label's color at 6, paler below, darker above.
-function severityShade(hex, level) {
-  const color = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const mix = (from, to, amount) => from.map((c, i) => c + (to[i] - c) * amount);
-  const rgb =
-    level <= 6
-      ? mix([255, 255, 255], color, 0.16 + 0.84 * (level / 6))
-      : mix(color, [0, 0, 0], ((level - 6) / 4) * 0.5);
+const LEVEL_COLORS = [
+  [0, [79, 174, 106]],
+  [3, [189, 211, 92]],
+  [5, [245, 207, 71]],
+  [7, [238, 139, 58]],
+  [10, [179, 38, 30]],
+];
+
+// Green at 0, yellow in the middle, red at 10, the same as the app.
+function levelShade(level) {
+  const next = Math.max(
+    1,
+    LEVEL_COLORS.findIndex(([at]) => at >= level),
+  );
+  const [low, from] = LEVEL_COLORS[next - 1];
+  const [high, to] = LEVEL_COLORS[next];
+  const rgb = from.map((c, i) => c + ((to[i] - c) * (level - low)) / (high - low));
   const isLight = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 140;
   return {
     background: new Color(`#${rgb.map((c) => pad(Math.round(c).toString(16))).join('')}`),
@@ -122,11 +130,12 @@ function addLastLevel(parent, { lastEntry, labels }) {
     addText(tile, 'Nothing logged yet', { size: 15, weight: 'semibold', lines: 2 });
     return;
   }
-  const label = labels.find((l) => l.id === lastEntry.labelId) || NO_LABEL;
-  const { background, ink } = severityShade(label.color, lastEntry.level);
+  const label = labels.find((l) => l.id === lastEntry.labelId);
+  const fallback = lastEntry.level === 0 ? 'No pain' : 'Pain';
+  const { background, ink } = levelShade(lastEntry.level);
   tile.backgroundColor = background;
   addText(tile, lastEntry.level, { size: 40, weight: 'bold', color: ink });
-  addText(tile, label.name, { weight: 'semibold', color: ink });
+  addText(tile, label ? label.name : fallback, { weight: 'semibold', color: ink });
   const ago = tile.addDate(new Date(lastEntry.at));
   ago.applyRelativeStyle();
   ago.font = Font.regularSystemFont(11);

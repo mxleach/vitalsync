@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
 import { useTracker } from '@/hooks/useTracker';
-import Account from './Account';
 import AboutScale from './AboutScale';
+import Account from './Account';
 import CaptionEditor from './CaptionEditor';
 import {
   CheckInChoice,
@@ -11,118 +11,144 @@ import {
 } from './ChoiceWithCustom';
 import LabelCheckIns from './LabelCheckIns';
 import LabelEditor from './LabelEditor';
+import Sharing from './Sharing';
+import WidgetSetup from './WidgetSetup';
 
 const THEMES = [
   { id: 'light', name: 'Light' },
   { id: 'dark', name: 'Dark' },
   { id: 'auto', name: 'Auto' },
 ];
-const GAUGES = [
-  { id: 'dial', name: 'Dial' },
-  { id: 'bar', name: 'Bar' },
+const COLOR_MODES = [
+  { id: 'level', name: 'Green to red' },
+  { id: 'label', name: 'Label’s color' },
+];
+const DAY_LEVELS = [
+  { id: 'average', name: 'Average' },
+  { id: 'worst', name: 'Worst' },
 ];
 const SNOOZE_OPTIONS = [5, 10, 15, 20, 30, 45, 60, 120].map((m) => [m, formatMinutes(m)]);
 
-export default function Settings({ onSignUp }) {
+function Group({ title, hint, children }) {
+  return (
+    <details className="settings-group">
+      <summary>
+        <span>
+          <strong>{title}</strong>
+          <small>{hint}</small>
+        </span>
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+function Choices({ label, options, value, onChange }) {
+  return (
+    <>
+      <h3>{label}</h3>
+      <div className="choices" role="group" aria-label={label}>
+        {options.map(({ id, name }) => (
+          <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export default function Settings({ onSignUp, onLogIn, onOpenShare }) {
+  const { user } = useAuth();
   const { state, dispatch } = useTracker();
-  const [showCaptions, setShowCaptions] = useState(false);
-  const { theme, gauge, halfSteps, snoozeMinutes, checkInMinutes, checkInLimit } =
-    state.settings;
+  const {
+    theme,
+    colorBy,
+    dayLevel,
+    halfSteps,
+    snoozeMinutes,
+    checkInMinutes,
+    checkInLimit,
+  } = state.settings;
   const change = (changes) => dispatch({ type: 'settingsChanged', changes });
 
   return (
-    <div className="columns">
-      <div>
-        <section>
-          <h2>Appearance</h2>
-          <div className="choices theme-choices">
-            {THEMES.map(({ id, name }) => (
-              <button
-                key={id}
-                aria-pressed={theme === id}
-                onClick={() => change({ theme: id })}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section>
-          <h2>Pain gauge</h2>
-          <div className="gauge-options">
-            {GAUGES.map(({ id, name }) => (
-              <button
-                key={id}
-                aria-pressed={gauge === id}
-                onClick={() => change({ gauge: id })}
-              >
-                <i className={`gauge-icon icon-${id}`} />
-                {name}
-              </button>
-            ))}
-          </div>
-          <label className="checkbox">
-            <input
-              id="setting-half-steps"
-              type="checkbox"
-              checked={halfSteps}
-              onChange={(e) => change({ halfSteps: e.target.checked })}
-            />
-            Allow half steps, like 6.5
-          </label>
-        </section>
-        <section>
-          <div className="section-head">
-            <h2>Level captions</h2>
-            <button
-              className="text-button"
-              aria-expanded={showCaptions}
-              onClick={() => setShowCaptions(!showCaptions)}
-            >
-              {showCaptions ? 'Done' : 'Edit'}
-            </button>
-          </div>
-          {showCaptions && <CaptionEditor />}
-        </section>
-        <section>
-          <h2>Check-ins</h2>
-          <p className="muted">
-            Pick what you’re keeping an eye on. Logging it yourself counts as an answer.
-            These show while the app is open.
-          </p>
-          <LabelCheckIns />
-        </section>
-        <section>
-          <h2>Medicines</h2>
-          <CheckInChoice
-            id="setting-check-in"
-            label="After a new medicine, ask how I feel"
-            value={checkInMinutes}
-            onChange={(minutes) => change({ checkInMinutes: minutes })}
+    <div className="settings">
+      <h1>Settings</h1>
+      <Account onSignUp={onSignUp} onLogIn={onLogIn} />
+      {user && (
+        <Group title="Sharing" hint="Let someone you trust see your log">
+          <Sharing onOpen={onOpenShare} />
+        </Group>
+      )}
+      <Group title="Labels" hint="The things you keep track of">
+        <LabelEditor />
+      </Group>
+      <Group title="Look" hint="Light or dark, colors and half steps">
+        <Choices
+          label="Theme"
+          options={THEMES}
+          value={theme}
+          onChange={(id) => change({ theme: id })}
+        />
+        <Choices
+          label="Color pain levels by"
+          options={COLOR_MODES}
+          value={colorBy}
+          onChange={(id) => change({ colorBy: id })}
+        />
+        <Choices
+          label="Rate each day by its"
+          options={DAY_LEVELS}
+          value={dayLevel}
+          onChange={(id) => change({ dayLevel: id })}
+        />
+        <label className="checkbox">
+          <input
+            id="setting-half-steps"
+            type="checkbox"
+            checked={halfSteps}
+            onChange={(e) => change({ halfSteps: e.target.checked })}
           />
-          <LimitChoice
-            id="setting-check-in-limit"
-            label="Keep asking"
-            value={checkInLimit}
-            onChange={(limit) => change({ checkInLimit: limit })}
-          />
-          <DurationChoice
-            id="setting-snooze"
-            label="Snooze for"
-            value={snoozeMinutes}
-            options={SNOOZE_OPTIONS}
-            onChange={(minutes) => change({ snoozeMinutes: minutes })}
-          />
-        </section>
-      </div>
-      <div>
-        <Account onSignUp={onSignUp} />
-        <section>
-          <h2>Labels</h2>
-          <LabelEditor />
-        </section>
+          Allow half steps, like 6.5
+        </label>
+      </Group>
+      <Group title="Check-ins" hint="When the app asks how you’re doing">
+        <p className="muted">
+          Logging something yourself counts as an answer. These show while the app is
+          open.
+        </p>
+        <LabelCheckIns />
+        <h3>After medicine</h3>
+        <CheckInChoice
+          id="setting-check-in"
+          label="After a new medicine, ask how I feel"
+          value={checkInMinutes}
+          onChange={(minutes) => change({ checkInMinutes: minutes })}
+        />
+        <LimitChoice
+          id="setting-check-in-limit"
+          label="Keep asking"
+          value={checkInLimit}
+          onChange={(limit) => change({ checkInLimit: limit })}
+        />
+        <DurationChoice
+          id="setting-snooze"
+          label="Snooze for"
+          value={snoozeMinutes}
+          options={SNOOZE_OPTIONS}
+          onChange={(minutes) => change({ snoozeMinutes: minutes })}
+        />
+      </Group>
+      <Group title="Pain scale" hint="What each number means, and why">
+        <CaptionEditor />
         <AboutScale />
-      </div>
+      </Group>
+      {user && (
+        <Group title="iPhone widget" hint="Optional, for your Home Screen">
+          <WidgetSetup />
+        </Group>
+      )}
     </div>
   );
 }

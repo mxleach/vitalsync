@@ -1,4 +1,3 @@
-import { emptyState } from './sampleData.js';
 import { isLastCheckIn } from './schedule.js';
 import { MINUTE } from './time.js';
 
@@ -13,8 +12,6 @@ export function reducer(state, action) {
   switch (action.type) {
     case 'loaded':
       return action.state;
-    case 'samplesCleared':
-      return { ...emptyState(), labels: state.labels, settings: state.settings };
 
     case 'settingsChanged':
       return { ...state, settings: { ...state.settings, ...action.changes } };

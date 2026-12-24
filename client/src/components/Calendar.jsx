@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { useRangeSelection } from '@/hooks/useRangeSelection';
 import { useTracker } from '@/hooks/useTracker';
 import { daysInMonths } from '@/lib/periods';
-import { isLabelUsed } from '@/lib/reducer';
 import { dayKey } from '@/lib/time';
 import DayDetails from './DayDetails';
 import HindsightForm from './HindsightForm';
+import CalendarKey from './CalendarKey';
 import MonthGrid from './MonthGrid';
 import YearGrid from './YearGrid';
 
 export default function Calendar() {
-  const { state, now } = useTracker();
+  const { state, now, isReadOnly } = useTracker();
+  const [only, setOnly] = useState(null); // one label, or null for all of them
   const today = dayKey(now);
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(
@@ -26,10 +27,19 @@ export default function Calendar() {
   const byMonths = hindsight && unit === 'months';
   const monthKey = dayKey(month).slice(0, 7);
   const days = range && (byMonths ? daysInMonths(range.start, range.end, today) : range);
-  // Deleted labels stay in the key while old entries still use them.
-  const legendLabels = state.labels.filter(
-    (l) => !l.archived || isLabelUsed(state, l.id),
-  );
+  // Only what's in this month, so the key never lists things that aren't on screen.
+  const inMonth = {
+    pain: state.painEntries.filter((e) => dayKey(e.at).startsWith(monthKey)),
+    periods: state.periods.filter(
+      (p) => p.start.slice(0, 7) <= monthKey && monthKey <= p.end.slice(0, 7),
+    ),
+    doses: state.doses.filter(
+      (d) => d.status === 'taken' && dayKey(d.takenAt).startsWith(monthKey),
+    ),
+  };
+  const usedIds = new Set([...inMonth.pain, ...inMonth.periods].map((e) => e.labelId));
+  const usedLabels = state.labels.filter((l) => usedIds.has(l.id));
+  const shownLabel = usedIds.has(only) ? only : null;
 
   function step(by) {
     setMonth(
@@ -112,35 +122,37 @@ export default function Calendar() {
         ) : (
           <MonthGrid
             month={month}
+            only={shownLabel}
             picked={{ start: selectedDay, end: selectedDay }}
             onSelect={setSelectedDay}
           />
         )}
-        <p className="muted">
-          {hindsight
-            ? `Drag across ${unit}, or tap the first and last.`
-            : 'Darker means worse. Stripes are from memory. Dots are doses taken.'}
-        </p>
-        {!hindsight && (
-          <div className="legend">
-            {legendLabels.map((l) => (
-              <span key={l.id}>
-                <i style={{ background: l.color }} />
-                {l.name}
-              </span>
-            ))}
+        {hindsight ? (
+          <p className="muted">Drag across {unit}, or tap the first and last.</p>
+        ) : (
+          <CalendarKey
+            labels={usedLabels}
+            only={shownLabel}
+            onPick={setOnly}
+            hasStrips={
+              new Set(inMonth.pain.map((e) => dayKey(e.at))).size < inMonth.pain.length
+            }
+            hasMedicines={inMonth.doses.length > 0}
+            hasHindsight={inMonth.periods.length > 0}
+          />
+        )}
+        {!isReadOnly && (
+          <div className="actions">
+            <button
+              className={hindsight ? 'button primary' : 'button'}
+              onClick={toggleHindsight}
+            >
+              {hindsight ? 'Done looking back' : 'Hindsight: fill in the past'}
+            </button>
           </div>
         )}
-        <div className="actions">
-          <button
-            className={hindsight ? 'button primary' : 'button'}
-            onClick={toggleHindsight}
-          >
-            {hindsight ? 'Done looking back' : 'Hindsight: fill in the past'}
-          </button>
-        </div>
       </section>
-      {!hindsight && <DayDetails day={selectedDay} />}
+      {!hindsight && <DayDetails key={selectedDay} day={selectedDay} only={shownLabel} />}
       {hindsight && days && (
         <HindsightForm start={days.start} end={days.end} onClose={clear} />
       )}

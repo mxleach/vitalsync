@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { useLabels } from '@/hooks/useLabels';
+import { useCredits } from '@/hooks/useCredits';
 import { useTracker } from '@/hooks/useTracker';
+import { isPainFree } from '@/lib/severity';
 import { formatTime } from '@/lib/time';
 import PainForm from './PainForm';
 import Swatch from './Swatch';
+import Credits from './Credits';
 
 export default function PainRow({ entry }) {
-  const { dispatch, notify } = useTracker();
+  const { dispatch, notify, isReadOnly } = useTracker();
   const { labelFor } = useLabels();
+  const { canDelete } = useCredits();
   const [editing, setEditing] = useState(false);
   const label = labelFor(entry.labelId);
 
@@ -22,20 +26,27 @@ export default function PainRow({ entry }) {
       <div className="row">
         <Swatch color={label.color} level={entry.level} />
         <div>
-          <strong>{label.name}</strong>
+          <strong>{isPainFree(entry) ? 'No pain' : label.name}</strong>
           <small>{formatTime(entry.at)}</small>
           {entry.note && <p className="note">{entry.note}</p>}
+          <Credits entry={entry} />
         </div>
-        <button className="text-button" onClick={() => setEditing(!editing)}>
-          {editing ? 'Close' : 'Edit'}
-        </button>
+        {!isReadOnly && (
+          <button className="text-button" onClick={() => setEditing(!editing)}>
+            {editing ? 'Close' : 'Edit'}
+          </button>
+        )}
       </div>
       {editing && (
         <PainForm
           entry={entry}
           onSubmit={save}
           onCancel={() => setEditing(false)}
-          onDelete={() => dispatch({ type: 'painDeleted', id: entry.id })}
+          onDelete={
+            canDelete(entry)
+              ? () => dispatch({ type: 'painDeleted', id: entry.id })
+              : undefined
+          }
         />
       )}
     </li>

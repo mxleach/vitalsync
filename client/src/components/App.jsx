@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { SharesProvider, useShares } from '@/hooks/useShares';
 import { TrackerProvider, useTracker } from '@/hooks/useTracker';
 import { useTheme } from '@/hooks/useTheme';
 import { LOCAL_ONLY } from '@/lib/api';
@@ -10,10 +11,12 @@ import AuthPage from './AuthPage';
 import Calendar from './Calendar';
 import CheckInPrompt from './CheckInPrompt';
 import ConfirmEmailBanner from './ConfirmEmailBanner';
+import InvitePage from './InvitePage';
 import LabelCheckInPrompt from './LabelCheckInPrompt';
 import Medicines from './Medicines';
 import PainLogger from './PainLogger';
 import Settings from './Settings';
+import SharedLog from './SharedLog';
 
 const VIEWS = {
   log: 'Log',
@@ -25,14 +28,26 @@ const VIEWS = {
 // Lets the widget open straight to a screen: /?view=medicines or /?label=kidney
 function readLink() {
   const params = new URLSearchParams(window.location.search);
-  return { view: params.get('view'), labelId: params.get('label') };
+  return {
+    view: params.get('view'),
+    labelId: params.get('label'),
+    invite: params.get('invite'),
+  };
 }
 
-function Shell({ link }) {
+function startingView(link) {
+  if (link.invite) return 'invite';
+  return Object.hasOwn(VIEWS, link.view) ? link.view : 'log';
+}
+
+function Shell({ link, onInviteDone }) {
   const { user } = useAuth();
-  const { state, dispatch, now, toast, syncStatus } = useTracker();
+  const { state, now, toast, syncStatus } = useTracker();
+  const { sharedWithMe } = useShares();
   useTheme(state.settings.theme);
-  const [view, setView] = useState(Object.hasOwn(VIEWS, link.view) ? link.view : 'log');
+  const [view, setView] = useState(startingView(link));
+  const [shareId, setShareId] = useState(null);
+  const openShare = sharedWithMe.find((s) => s.id === shareId);
   const dueCount = remindersForDay(state, dayKey(now), now).filter(
     (r) => r.status === 'due',
   ).length;
@@ -43,14 +58,36 @@ function Shell({ link }) {
     window.scrollTo(0, 0);
   }
 
+  function openSharedLog(id) {
+    setShareId(id);
+    navigate('calendar');
+  }
+
+  // Someone who only has an account to look in on another person shouldn't land on Log.
+  const hasOwnEntries =
+    state.painEntries.length + state.doses.length + state.periods.length > 0;
+  const [hasChosenStart, setHasChosenStart] = useState(false);
+  if (!hasChosenStart && sharedWithMe.length > 0) {
+    setHasChosenStart(true);
+    if (view === 'log' && !link.labelId && !hasOwnEntries) {
+      setShareId(sharedWithMe[0].id);
+      setView('calendar');
+    }
+  }
+
   return (
     <>
       <header>
         <span className="wordmark">VitalSync</span>
         {!user && !LOCAL_ONLY && (
-          <button className="text-button sign-up" onClick={() => navigate('account')}>
-            Sign up
-          </button>
+          <div className="account-links">
+            <button className="text-button" onClick={() => navigate('logIn')}>
+              Log in
+            </button>
+            <button className="button primary" onClick={() => navigate('signUp')}>
+              Sign up
+            </button>
+          </div>
         )}
         {syncStatus === 'offline' && user && <small className="offline">Offline</small>}
         <nav aria-label="Main">
@@ -70,17 +107,6 @@ function Shell({ link }) {
       </header>
       <main>
         <ConfirmEmailBanner />
-        {state.isSample && (
-          <p className="sample-note">
-            These are sample entries.{' '}
-            <button
-              className="text-button"
-              onClick={() => dispatch({ type: 'samplesCleared' })}
-            >
-              Clear and start mine
-            </button>
-          </p>
-        )}
         {checkIns.map((dose) => (
           <CheckInPrompt key={dose.id} dose={dose} />
         ))}
@@ -95,9 +121,47 @@ function Shell({ link }) {
           <PainLogger initialLabelId={link.labelId} onNavigate={navigate} />
         )}
         {view === 'medicines' && <Medicines />}
-        {view === 'calendar' && <Calendar />}
-        {view === 'settings' && <Settings onSignUp={() => navigate('account')} />}
-        {view === 'account' && <AuthPage />}
+        {view === 'calendar' && sharedWithMe.length > 0 && (
+          <div className="label-picker" role="group" aria-label="Whose log">
+            <button aria-pressed={!openShare} onClick={() => setShareId(null)}>
+              Mine
+            </button>
+            {sharedWithMe.map((share) => (
+              <button
+                key={share.id}
+                aria-pressed={share.id === shareId}
+                onClick={() => setShareId(share.id)}
+              >
+                {share.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {view === 'calendar' &&
+          (openShare ? <SharedLog key={shareId} share={openShare} /> : <Calendar />)}
+        {view === 'settings' && (
+          <Settings
+            onSignUp={() => navigate('signUp')}
+            onLogIn={() => navigate('logIn')}
+            onOpenShare={openSharedLog}
+          />
+        )}
+        {(view === 'signUp' || view === 'logIn') && (
+          <AuthPage key={view} startWith={view} />
+        )}
+        {view === 'invite' && (
+          <InvitePage
+            token={link.invite}
+            onAccepted={(id) => {
+              onInviteDone();
+              openSharedLog(id);
+            }}
+            onClose={() => {
+              onInviteDone();
+              navigate('log');
+            }}
+          />
+        )}
       </main>
       <div className="toast" role="status" hidden={!toast}>
         {toast}
@@ -108,17 +172,20 @@ function Shell({ link }) {
 
 function Tracker() {
   const { user } = useAuth();
-  const [link] = useState(readLink);
+  const [link, setLink] = useState(readLink);
 
-  // Clean the address so a refresh doesn't reopen the same link.
+  // Clean the address so a refresh doesn't reopen the same link. An invite stays until
+  // it's used, in case the page reloads halfway through signing up.
   useEffect(() => {
-    if (window.location.search)
+    if (window.location.search && !link.invite)
       window.history.replaceState(null, '', window.location.pathname);
-  }, []);
+  }, [link]);
 
   return (
     <TrackerProvider key={user?.id ?? 'guest'} user={user}>
-      <Shell link={link} />
+      <SharesProvider>
+        <Shell link={link} onInviteDone={() => setLink({})} />
+      </SharesProvider>
     </TrackerProvider>
   );
 }

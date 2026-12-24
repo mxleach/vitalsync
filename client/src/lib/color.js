@@ -16,6 +16,25 @@ export function severityShade(hex, level) {
   return toHex(mix(color, BLACK, ((level - 6) / 4) * 0.5));
 }
 
+const LEVEL_COLORS = [
+  [0, '#4fae6a'],
+  [3, '#bdd35c'],
+  [5, '#f5cf47'],
+  [7, '#ee8b3a'],
+  [10, '#b3261e'],
+];
+
+// Green at 0, yellow in the middle, red at 10.
+export function levelShade(level) {
+  const next = Math.max(
+    1,
+    LEVEL_COLORS.findIndex(([at]) => at >= level),
+  );
+  const [low, lowColor] = LEVEL_COLORS[next - 1];
+  const [high, highColor] = LEVEL_COLORS[next];
+  return toHex(mix(toRgb(lowColor), toRgb(highColor), (level - low) / (high - low)));
+}
+
 function luminance(hex) {
   const [r, g, b] = toRgb(hex).map((c) => {
     const s = c / 255;

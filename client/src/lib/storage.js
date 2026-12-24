@@ -1,5 +1,5 @@
-import { emptyState, sampleState } from './sampleData.js';
 import { DEFAULT_SETTINGS } from './settings.js';
+import { emptyState } from './startingState.js';
 
 const GUEST_KEY = 'vitalsync-v2';
 const V1_KEY = 'vitalsync-v1';
@@ -74,10 +74,10 @@ function forget(key) {
 
 // Without an account, entries live here and nowhere else.
 export function loadGuestState() {
-  const saved = read(GUEST_KEY);
-  if (saved) return withDefaults(saved);
   const v1 = read(V1_KEY);
-  return v1 ? withDefaults(migrateV1(v1)) : sampleState();
+  const saved = read(GUEST_KEY) ?? (v1 && migrateV1(v1));
+  // Older versions started people off with made-up entries. Don't bring those back.
+  return saved && !saved.isSample ? withDefaults(saved) : emptyState();
 }
 
 export const saveGuestState = (state) => write(GUEST_KEY, state);

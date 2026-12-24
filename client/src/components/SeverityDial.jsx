@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useGauge } from '@/hooks/useGauge';
-import { chromeGradient, readableInk, severityShade } from '@/lib/color';
+import { useShade } from '@/hooks/useShade';
+import { chromeGradient, readableInk } from '@/lib/color';
 import { describeLevel, MAX_LEVEL } from '@/lib/severity';
 
 const START = 225; // degrees clockwise from the top, so the gap sits at the bottom
@@ -23,11 +24,13 @@ export default function SeverityDial({ color, value, caption, onChange }) {
     value,
     onChange,
   });
+  const { shadeFor, chromeTint } = useShade();
+  const tint = chromeTint(color);
   const pressed = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const angle = START + position * STEP;
-  const shade = severityShade(color, position);
-  const ramp = LEVELS.map((level) => `${severityShade(color, level)} ${level * STEP}deg`);
+  const shade = shadeFor(color, position);
+  const ramp = LEVELS.map((level) => `${shadeFor(color, level)} ${level * STEP}deg`);
 
   function press(e) {
     // The face is left alone so a phone can still scroll from the middle of the dial.
@@ -57,13 +60,13 @@ export default function SeverityDial({ color, value, caption, onChange }) {
       className="dial"
       data-dragging={isDragging || undefined}
       {...sliderProps}
-      style={{ background: chromeGradient(color, 20) }}
+      style={{ background: chromeGradient(tint, 20) }}
       onPointerDown={press}
       onPointerMove={move}
       onPointerUp={release}
       onPointerCancel={release}
     >
-      <div className="dial-lip" style={{ background: chromeGradient(color, 200) }} />
+      <div className="dial-lip" style={{ background: chromeGradient(tint, 200) }} />
       <div
         className="dial-track"
         style={{
@@ -72,7 +75,7 @@ export default function SeverityDial({ color, value, caption, onChange }) {
       />
       <span className="dial-end">0</span>
       <span className="dial-end">{MAX_LEVEL}</span>
-      <div className="dial-rim" style={{ background: chromeGradient(color, 110) }} />
+      <div className="dial-rim" style={{ background: chromeGradient(tint, 110) }} />
       <div className="dial-face" style={{ background: shade, color: readableInk(shade) }}>
         <strong>{value}</strong>
         <span>{describeLevel(value)}</span>
@@ -83,7 +86,7 @@ export default function SeverityDial({ color, value, caption, onChange }) {
         <i
           ref={notchRef}
           style={{
-            background: chromeGradient(color, 20),
+            background: chromeGradient(tint, 20),
             transform: `rotate(${-angle}deg)`,
           }}
         />

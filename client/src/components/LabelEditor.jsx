@@ -79,7 +79,7 @@ function LabelRow({ label, isTaken }) {
 
 export default function LabelEditor({ onAdded }) {
   const { state, dispatch, notify } = useTracker();
-  const [draft, setDraft] = useState({ name: '', color: '#7a4fc9' });
+  const [draft, setDraft] = useState({ name: '', color: '#2b8fa3' });
   const labels = state.labels.filter((l) => !l.archived);
   const isTaken = (name, exceptId) =>
     labels.some((l) => l.id !== exceptId && l.name.toLowerCase() === name.toLowerCase());

@@ -60,10 +60,10 @@ function createClient() {
   };
 }
 
-async function signUp(email = 'max@example.com') {
+async function signUp(email = 'max@example.com', name = 'Max') {
   const request = createClient();
   const res = await request('POST', '/auth/signup', {
-    name: 'Max',
+    name,
     email,
     password: 'correct horse',
   });
@@ -269,4 +269,150 @@ test('session tokens and confirmation links can’t stand in for each other', as
     (await createClient()('GET', '/auth/me', undefined, asSession)).status,
     401,
   );
+});
+
+async function shareLog(owner, viewer, permissions) {
+  const { token } = (await owner('POST', '/shares', permissions)).body;
+  const { id } = (await viewer('POST', '/shares/accept', { token })).body;
+  return { token, id };
+}
+
+const dose = {
+  id: 'd1',
+  medicineId: 'm1',
+  name: 'Magnesium',
+  takenAt: 1_700_000_000_000,
+  status: 'taken',
+};
+
+test('someone invited can read the log but never change it', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  await max('PATCH', '/tracker', { upserts: { painEntries: [entry], doses: [dose] } });
+  const { token } = (await max('POST', '/shares', {})).body;
+
+  assert.equal(
+    (await createClient()('POST', '/shares/invite', { token })).body.name,
+    'Max',
+  );
+  const { id } = (await landy('POST', '/shares/accept', { token })).body;
+
+  const log = (await landy('GET', `/shares/${id}/log`)).body;
+  assert.equal(log.name, 'Max');
+  assert.equal(log.painEntries[0].level, 6.5);
+  assert.equal(log.painEntries[0].note, undefined, 'notes are private unless shared');
+  assert.equal(log.doses.length, 1);
+  assert.equal((await landy('GET', '/shares')).body.sharedWithMe[0].name, 'Max');
+  assert.equal((await max('GET', '/shares')).body.sharedByMe[0].name, 'Landy');
+  assert.equal((await landy('PATCH', `/shares/${id}`, { notes: true })).status, 404);
+  assert.deepEqual((await landy('GET', '/tracker')).body.painEntries, []);
+});
+
+test('the owner decides what is shown, and can stop sharing', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  await max('PATCH', '/tracker', { upserts: { painEntries: [entry], doses: [dose] } });
+  const { id } = await shareLog(max, landy, { medicines: false });
+  assert.deepEqual((await landy('GET', `/shares/${id}/log`)).body.doses, []);
+
+  await max('PATCH', `/shares/${id}`, { notes: true });
+  assert.equal(
+    (await landy('GET', `/shares/${id}/log`)).body.painEntries[0].note,
+    'Left side',
+  );
+
+  await max('DELETE', `/shares/${id}`);
+  assert.equal((await landy('GET', `/shares/${id}/log`)).status, 404);
+});
+
+test('an invite works once, not for its owner, and not for strangers', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  const other = await signUp('other@example.com', 'Other');
+  const { token } = (await max('POST', '/shares')).body;
+  assert.equal((await max('POST', '/shares/accept', { token })).status, 400);
+  const { id } = (await landy('POST', '/shares/accept', { token })).body;
+  assert.equal((await other('POST', '/shares/accept', { token })).status, 404);
+  assert.equal(
+    (await other('POST', '/shares/accept', { token: { $ne: null } })).status,
+    404,
+  );
+  assert.equal((await other('GET', `/shares/${id}/log`)).status, 404);
+  await other('DELETE', `/shares/${id}`);
+  assert.equal((await landy('GET', `/shares/${id}/log`)).status, 200);
+  assert.equal((await other('GET', '/shares/junk/log')).status, 404);
+
+  await max('DELETE', '/auth/me', { password: 'correct horse' });
+  assert.deepEqual((await landy('GET', '/shares')).body.sharedWithMe, []);
+});
+
+test('opening the app renews the session', async () => {
+  const request = await signUp();
+  assert.match((await request('GET', '/auth/me')).setCookie, /Max-Age=7776000/);
+});
+
+test('a helper can add and edit, and every change carries their name', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  const read = async () => (await max('GET', '/tracker')).body;
+  await max('PATCH', '/tracker', { upserts: { painEntries: [entry] } });
+  const { id } = await shareLog(max, landy, { edit: true });
+  const save = (changes) => landy('PATCH', `/shares/${id}/log`, changes);
+  const log = (await landy('GET', `/shares/${id}/log`)).body;
+  assert.equal(log.canEdit, true);
+  assert.equal(log.painEntries[0].note, 'Left side');
+
+  const forged = { id: 'x', name: 'Max' };
+  await save({
+    upserts: {
+      painEntries: [
+        { ...entry, level: 8 },
+        { ...entry, id: 'e2', addedBy: forged },
+      ],
+      labels: [{ id: 'l', name: 'Nope', color: '#000000' }],
+    },
+  });
+  let { painEntries, labels } = await read();
+  assert.deepEqual(
+    painEntries.map((e) => [e.level, e.addedBy?.name, e.editedBy?.name]),
+    [
+      [8, undefined, 'Landy'],
+      [6.5, 'Landy', undefined],
+    ],
+  );
+  assert.deepEqual(labels, [], 'helpers can’t change labels');
+
+  // The owner's own save can't wipe the credit.
+  await max('PATCH', '/tracker', {
+    upserts: { painEntries: [{ ...entry, id: 'e2', level: 2 }] },
+  });
+  assert.equal((await read()).painEntries[1].addedBy.name, 'Landy');
+  assert.equal((await read()).painEntries[1].editedBy.name, 'Max');
+
+  await save({ deletes: { painEntries: ['e1', 'e2'] } });
+  assert.deepEqual(
+    (await read()).painEntries.map((e) => e.id),
+    ['e1'],
+    'only their own can be deleted',
+  );
+});
+
+test('edit access is off by default, and hiding something turns it off', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  const { id } = await shareLog(max, landy, {});
+  const add = () =>
+    landy('PATCH', `/shares/${id}/log`, { upserts: { painEntries: [entry] } });
+  assert.equal((await add()).status, 403);
+  await max('PATCH', `/shares/${id}`, { edit: true });
+  assert.equal((await add()).status, 204);
+  await max('PATCH', `/shares/${id}`, { notes: false });
+  assert.equal((await add()).status, 403);
+  await max('PATCH', '/tracker', {
+    upserts: { painEntries: [{ ...entry, id: 'mine' }] },
+  });
+  const mine = (await max('GET', '/tracker')).body.painEntries.find(
+    (e) => e.id === 'mine',
+  );
+  assert.equal(mine.addedBy, undefined);
 });

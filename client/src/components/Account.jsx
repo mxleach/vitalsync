@@ -133,58 +133,7 @@ function DeleteAccount() {
   );
 }
 
-function WidgetKey() {
-  const { user, updateUser } = useAuth();
-  const { notify } = useTracker();
-  const [key, setKey] = useState('');
-
-  async function create() {
-    try {
-      setKey((await api.createWidgetKey()).token);
-      updateUser({ hasWidget: true });
-    } catch (problem) {
-      notify(problem.message);
-    }
-  }
-
-  async function revoke() {
-    try {
-      await api.revokeWidgetKey();
-      setKey('');
-      updateUser({ hasWidget: false });
-      notify('Widget disconnected');
-    } catch (problem) {
-      notify(problem.message);
-    }
-  }
-
-  return (
-    <section>
-      <h2>iPhone widget</h2>
-      <p className="muted">
-        Shows your last level and next medicine on the Home Screen. Setup steps are in the
-        README. The key can only read that summary.
-      </p>
-      {key && (
-        <Field label="Your widget key. Copy it now, it’s shown once.">
-          <input readOnly value={key} onFocus={(e) => e.target.select()} />
-        </Field>
-      )}
-      <div className="actions">
-        <button className="button" onClick={create}>
-          {user.hasWidget ? 'Make a new key' : 'Make a widget key'}
-        </button>
-        {user.hasWidget && (
-          <button className="text-button" onClick={revoke}>
-            Disconnect widget
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-export default function Account({ onSignUp }) {
+export default function Account({ onSignUp, onLogIn }) {
   const { user, logOut } = useAuth();
   const { syncStatus, sync, notify } = useTracker();
   const [open, setOpen] = useState(null);
@@ -202,7 +151,10 @@ export default function Account({ onSignUp }) {
         {!LOCAL_ONLY && (
           <div className="actions">
             <button className="button primary" onClick={onSignUp}>
-              Create account or log in
+              Sign up
+            </button>
+            <button className="button" onClick={onLogIn}>
+              Log in
             </button>
           </div>
         )}
@@ -221,42 +173,39 @@ export default function Account({ onSignUp }) {
   }
 
   return (
-    <>
-      <section>
-        <h2>Account</h2>
-        {user.name && (
-          <p>
-            <strong>{user.name}</strong>
-          </p>
-        )}
-        <p>{user.email}</p>
-        <p className="muted" role="status">
-          {SYNC_TEXT[syncStatus]}
+    <section>
+      <h2>Account</h2>
+      {user.name && (
+        <p>
+          <strong>{user.name}</strong>
         </p>
-        <div className="actions">
-          <button className="button" onClick={leave}>
-            Log out
+      )}
+      <p>{user.email}</p>
+      <p className="muted" role="status">
+        {SYNC_TEXT[syncStatus]}
+      </p>
+      <div className="actions">
+        <button className="button" onClick={leave}>
+          Log out
+        </button>
+        {syncStatus !== 'saved' && (
+          <button className="text-button" onClick={() => sync({ refresh: true })}>
+            Sync now
           </button>
-          {syncStatus !== 'saved' && (
-            <button className="text-button" onClick={() => sync({ refresh: true })}>
-              Sync now
-            </button>
-          )}
-          <button className="text-button" onClick={() => toggle('name')}>
-            {user.name ? 'Edit name' : 'Add your name'}
-          </button>
-          <button className="text-button" onClick={() => toggle('password')}>
-            Change password
-          </button>
-          <button className="text-button" onClick={() => toggle('delete')}>
-            Delete account
-          </button>
-        </div>
-        {open === 'name' && <EditName onDone={() => setOpen(null)} />}
-        {open === 'password' && <ChangePassword onDone={() => setOpen(null)} />}
-        {open === 'delete' && <DeleteAccount />}
-      </section>
-      <WidgetKey />
-    </>
+        )}
+        <button className="text-button" onClick={() => toggle('name')}>
+          {user.name ? 'Edit name' : 'Add your name'}
+        </button>
+        <button className="text-button" onClick={() => toggle('password')}>
+          Change password
+        </button>
+        <button className="text-button" onClick={() => toggle('delete')}>
+          Delete account
+        </button>
+      </div>
+      {open === 'name' && <EditName onDone={() => setOpen(null)} />}
+      {open === 'password' && <ChangePassword onDone={() => setOpen(null)} />}
+      {open === 'delete' && <DeleteAccount />}
+    </section>
   );
 }

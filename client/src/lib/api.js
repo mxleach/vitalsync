@@ -24,6 +24,9 @@ async function request(method, path, body) {
     throw new ApiError('Can’t reach the server. Check your connection and try again.', 0);
   }
   const data = await res.json().catch(() => null);
+  // While Render wakes up it can answer with its own page instead of ours.
+  if (res.ok && res.status !== 204 && !data)
+    throw new ApiError('The server is waking up. Try again in a minute.', 503);
   if (!res.ok)
     throw new ApiError(data?.error ?? 'Something went wrong. Try again.', res.status);
   return data;
@@ -41,6 +44,14 @@ export const api = {
   deleteAccount: (password) => request('DELETE', '/auth/me', { password }),
   getTracker: () => request('GET', '/tracker'),
   saveChanges: (changes) => request('PATCH', '/tracker', changes),
+  getShares: () => request('GET', '/shares'),
+  createInvite: (permissions) => request('POST', '/shares', permissions),
+  getInvite: (token) => request('POST', '/shares/invite', { token }),
+  acceptInvite: (token) => request('POST', '/shares/accept', { token }),
+  updateShare: (id, changes) => request('PATCH', `/shares/${id}`, changes),
+  removeShare: (id) => request('DELETE', `/shares/${id}`),
+  getSharedLog: (id) => request('GET', `/shares/${id}/log`),
+  saveSharedLog: (id, changes) => request('PATCH', `/shares/${id}/log`, changes),
   createWidgetKey: () => request('POST', '/widget/token'),
   revokeWidgetKey: () => request('DELETE', '/widget/token'),
 };

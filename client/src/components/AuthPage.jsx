@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useTracker } from '@/hooks/useTracker';
 import { Field } from './Field';
 
 const MIN_PASSWORD = 8;
 
-export default function AuthPage() {
+export default function AuthPage({ startWith = 'signUp' }) {
   const { signUp, logIn } = useAuth();
-  const { state } = useTracker();
-  const [isNew, setIsNew] = useState(true);
+  const [isNew, setIsNew] = useState(startWith === 'signUp');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +31,7 @@ export default function AuthPage() {
       <h1>{isNew ? 'Create your account' : 'Welcome back'}</h1>
       <p className="muted">
         {isNew
-          ? `See your entries on every device.${state.isSample ? '' : ' What you’ve logged here comes with you.'}`
+          ? 'See your entries on every device. What you’ve logged here comes with you.'
           : 'Log in to pick up where you left off.'}
       </p>
       <form onSubmit={submit}>

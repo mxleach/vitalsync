@@ -46,6 +46,9 @@ export const captionsFor = (settings) =>
     (text, level) => settings.levelCaptions[settings.captionSet]?.[level] ?? text,
   );
 
+// "No pain today" isn't about any one label.
+export const isPainFree = ({ level, labelId }) => level === 0 && labelId === null;
+
 export function describeLevel(level) {
   if (level === 0) return 'No pain';
   if (level < 5) return 'Mild';

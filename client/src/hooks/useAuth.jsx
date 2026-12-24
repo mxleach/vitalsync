@@ -31,8 +31,11 @@ export function AuthProvider({ children }) {
 
     start()
       .then(({ user: current }) => changeUser(current))
-      // Offline, carry on as whoever used this browser last.
-      .catch((error) => (error.isOffline ? setUser(loadLastUser()) : changeUser(null)))
+      // Only a 401 means logged out. For anything else, like no signal or a server that's
+      // still waking up, carry on as whoever used this browser last.
+      .catch((error) =>
+        error.status === 401 ? changeUser(null) : setUser(loadLastUser()),
+      )
       .finally(() => setIsReady(true));
   }, [confirmToken]);
 

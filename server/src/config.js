@@ -9,14 +9,12 @@ function required(name) {
   return value;
 }
 
+// Resend can only reach other people from a verified domain, so on the live site emails
+// stay off until EMAIL_FROM is set. Nobody gets asked to confirm an email that never came.
 function chooseMailer(isProduction) {
-  const apiKey = process.env.RESEND_API_KEY;
-  // This test address only reaches the Resend account's own email.
-  const from = process.env.EMAIL_FROM || 'VitalSync <onboarding@resend.dev>';
-  if (apiKey) return createMailer({ apiKey, from });
-  if (!isProduction) return printEmail;
-  console.warn('RESEND_API_KEY is missing, so confirmation emails are off.');
-  return null;
+  const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = process.env;
+  if (apiKey && from) return createMailer({ apiKey, from });
+  return isProduction ? null : printEmail;
 }
 
 export function loadConfig() {

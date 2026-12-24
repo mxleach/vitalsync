@@ -1,6 +1,8 @@
 export const DEFAULT_SETTINGS = {
   theme: 'light',
   gauge: 'dial',
+  colorBy: 'level', // or 'label', for shades of the label's own color
+  dayLevel: 'average', // or 'worst'. Sets a day's number and color on the calendar
   halfSteps: true,
   captionSet: 'function',
   levelCaptions: {}, // rewritten captions only: { function: { 6: '…' } }

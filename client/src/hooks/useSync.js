@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
-import { emptyState } from '@/lib/sampleData';
 import {
   clearGuestState,
   loadCache,
@@ -48,8 +47,7 @@ export function useSync({ state, dispatch, user }) {
 
     if (isNewAccount && !latest.current) {
       // First time in: bring along whatever was logged before signing up.
-      const guest = loadGuestState();
-      const start = guest.isSample ? emptyState() : guest;
+      const start = loadGuestState();
       synced.current = NOTHING_SAVED;
       latest.current = start;
       dispatch({ type: 'loaded', state: start });

@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { useCredits } from '@/hooks/useCredits';
 import { useTracker } from '@/hooks/useTracker';
 import { dateTimeInputValue, formatTime, MINUTE, timestampFor } from '@/lib/time';
 import { Field } from './Field';
+import Credits from './Credits';
 
 function DoseEditForm({ dose, onDone }) {
+  const { canDelete } = useCredits();
   const { dispatch, now, notify } = useTracker();
   const [form, setForm] = useState({
     takenAt: dateTimeInputValue(dose.takenAt),
@@ -77,19 +80,22 @@ function DoseEditForm({ dose, onDone }) {
         <button type="button" className="button" onClick={onDone}>
           Cancel
         </button>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => dispatch({ type: 'doseDeleted', id: dose.id })}
-        >
-          Delete entry
-        </button>
+        {canDelete(dose) && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => dispatch({ type: 'doseDeleted', id: dose.id })}
+          >
+            Delete entry
+          </button>
+        )}
       </div>
     </form>
   );
 }
 
 export default function DoseRow({ dose }) {
+  const { isReadOnly } = useTracker();
   const [editing, setEditing] = useState(false);
   const details = [
     dose.status === 'taken' ? `Taken ${formatTime(dose.takenAt)}` : 'Skipped',
@@ -111,10 +117,13 @@ export default function DoseRow({ dose }) {
             </small>
           )}
           {dose.note && <p className="note">{dose.note}</p>}
+          <Credits entry={dose} />
         </div>
-        <button className="text-button" onClick={() => setEditing(!editing)}>
-          {editing ? 'Close' : 'Edit'}
-        </button>
+        {!isReadOnly && (
+          <button className="text-button" onClick={() => setEditing(!editing)}>
+            {editing ? 'Close' : 'Edit'}
+          </button>
+        )}
       </div>
       {editing && <DoseEditForm dose={dose} onDone={() => setEditing(false)} />}
     </li>

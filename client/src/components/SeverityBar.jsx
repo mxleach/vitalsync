@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useGauge } from '@/hooks/useGauge';
-import { readableInk, severityShade } from '@/lib/color';
+import { useShade } from '@/hooks/useShade';
+import { readableInk } from '@/lib/color';
 import { describeLevel, MAX_LEVEL } from '@/lib/severity';
 
 const DRAG_THRESHOLD = 5;
@@ -39,10 +40,11 @@ export default function SeverityBar({
     label,
     onChange,
   });
+  const { shadeFor } = useShade();
   const drag = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const percent = (position / MAX_LEVEL) * 100;
-  const shade = severityShade(color, position);
+  const shade = shadeFor(color, position);
 
   // Nothing changes on press, so scrolling the page past the bar on a phone is safe.
   function press(e) {

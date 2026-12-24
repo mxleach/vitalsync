@@ -6,9 +6,10 @@ import { confirmationEmail } from '../email.js';
 import { HttpError } from '../middleware/errors.js';
 import { requireUser, SESSION_COOKIE } from '../middleware/requireUser.js';
 import { RECORDS } from '../models/records.js';
+import { Share } from '../models/Share.js';
 import { User } from '../models/User.js';
 
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 90;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt ignores anything past this
 const UNUSED_HASH = bcrypt.hashSync('no such user', 12);
@@ -130,7 +131,11 @@ export function authRoutes(config) {
     res.status(204).end();
   });
 
-  router.get('/me', signedIn, (req, res) => res.json({ user: publicUser(req.user) }));
+  // Opening the app starts the 90 days over, so regular use never logs anyone out.
+  router.get('/me', signedIn, (req, res) => {
+    startSession(res, req.user);
+    res.json({ user: publicUser(req.user) });
+  });
 
   router.patch('/me', signedIn, async (req, res) => {
     req.user.name = readName(req.body?.name);
@@ -187,6 +192,9 @@ export function authRoutes(config) {
     const { password } = req.body ?? {};
     if (typeof password !== 'string' || !(await req.user.checkPassword(password)))
       throw new HttpError(403, 'That password doesn’t match');
+    await Share.deleteMany({
+      $or: [{ ownerId: req.user._id }, { viewerId: req.user._id }],
+    });
     await Promise.all(
       Object.values(RECORDS).map((Model) => Model.deleteMany({ userId: req.user._id })),
     );

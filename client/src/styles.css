@@ -399,11 +399,6 @@ nav b {
 .check-in .text-button {
   grid-area: 1 / 2;
 }
-.sample-note {
-  color: var(--muted);
-  font-size: 14px;
-  margin-bottom: 8px;
-}
 
 /* Calendar */
 .steps {
@@ -426,16 +421,61 @@ nav b {
   text-align: center;
 }
 .day {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  height: clamp(68px, 11vw, 88px);
+  height: clamp(74px, 11vw, 92px);
   padding: 5px 6px;
   border-radius: 4px;
   background: var(--sunken);
   font-size: 13px;
   line-height: 1.2;
+}
+.day > .helper {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 11px;
+  font-weight: 700;
+}
+.day-strip {
+  display: flex;
+  gap: 1px;
+  overflow: hidden;
+}
+.day-strip i {
+  flex: 1;
+  height: 100%;
+}
+.day > .day-strip {
+  position: absolute;
+  inset: auto 0 0;
+  height: 8px;
+  border-top: 1px solid var(--ground);
+  background: var(--ground);
+}
+.day:has(.day-strip) {
+  padding-bottom: 12px;
+}
+.legend .day-strip {
+  width: 36px;
+}
+.legend .day-strip i {
+  height: 14px;
+  border-radius: 0;
+}
+.credit {
+  font-weight: 600;
 }
 .day strong {
   font-size: 24px;
@@ -456,9 +496,15 @@ nav b {
   margin-top: auto;
 }
 .dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #fff;
+  border-radius: 3px;
+}
+.dots .pill {
+  width: 14px;
+  border: 0;
+  border-radius: 9px;
   background: currentColor;
 }
 .swatch {
@@ -500,7 +546,7 @@ nav b {
 }
 
 @media (min-width: 860px) {
-  .sign-up,
+  .account-links,
   .offline {
     order: 1;
     margin-left: 24px;
@@ -936,38 +982,128 @@ textarea {
   margin-top: 12px;
 }
 
-.gauge-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 12px;
+.gauge {
+  position: relative;
 }
-.gauge-options button {
+.gauge-switch {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 10px;
-  height: 120px;
-  border: 1px solid light-dark(#8d929c, #6b707a);
-  border-radius: 6px;
-  font-weight: 600;
-}
-.gauge-options [aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--ink);
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 8px;
 }
 .gauge-icon {
-  height: 48px;
+  border: 5px solid var(--ink);
 }
 .icon-dial {
-  width: 48px;
-  border: 9px solid var(--ink);
-  border-bottom-color: var(--rule);
+  width: 26px;
+  height: 26px;
+  border-bottom-color: transparent;
   border-radius: 50%;
 }
 .icon-bar {
-  width: 84px;
+  width: 28px;
+  height: 18px;
+  border-width: 2px 2px 2px 16px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--ink) 60%, var(--rule) 60%);
+}
+.bar + .gauge-switch {
+  top: 8px;
+  right: 8px;
+  background: var(--ground);
+}
+
+/* Settings */
+.settings {
+  max-width: 640px;
+  margin-inline: auto;
+  padding-top: 12px;
+}
+.settings > section {
+  margin-block: 20px 28px;
+}
+.settings-group {
+  border-top: 1px solid var(--rule);
+}
+.settings-group:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.settings-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  cursor: pointer;
+  list-style: none;
+}
+.settings-group summary::-webkit-details-marker {
+  display: none;
+}
+.settings-group summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 5px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.settings-group[open] summary::after {
+  margin-bottom: -5px;
+  rotate: 225deg;
+}
+.settings-group > div {
+  padding-bottom: 28px;
+}
+.settings-group h3 + .choices {
+  margin-top: 8px;
+}
+.settings-group .about {
+  margin-top: 28px;
+}
+.copy-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.copy-field .field {
+  flex: 1;
+}
+.steps-list {
+  margin: 14px 0 0;
+  padding-left: 22px;
+}
+.steps-list > li {
+  border: 0;
+  padding-block: 8px;
+}
+
+/* Calendar key */
+.account-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account-links .button {
+  min-height: 38px;
+}
+.calendar-key .legend {
+  color: var(--muted);
+}
+.legend .scale {
+  width: 96px;
+}
+.legend .pill {
+  height: 9px;
+  border-radius: 9px;
+  background: currentColor;
+}
+.legend .stripes {
+  background: repeating-linear-gradient(135deg, #f5cf47 0 3px, #fbe9a8 3px 6px);
 }
 
 @media (max-width: 859px) {

@@ -1,4 +1,3 @@
-import { roundLevel } from './severity.js';
 import { dayKey, timestampFor } from './time.js';
 
 // A period is a remembered stretch of days: { start, end, low, high }. Days are
@@ -7,7 +6,6 @@ const DAY_MS = 86_400_000;
 const noon = (day) => timestampFor(day, '12:00');
 
 export const averageLevel = ({ low, high }) => (low + high) / 2;
-export const approximateLevel = (period) => roundLevel(averageLevel(period), 0.5);
 export const formatLevels = ({ low, high }) =>
   low === high ? `~${low}` : `${low}–${high}`;
 

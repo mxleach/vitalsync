@@ -1,0 +1,20 @@
+# Render reads this file: New > Blueprint, then pick this repo.
+services:
+  - type: web
+    name: vitalsync
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false # Render asks for these when you deploy
+      - key: RESEND_API_KEY
+        sync: false

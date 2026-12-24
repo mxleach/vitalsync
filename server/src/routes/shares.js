@@ -12,7 +12,7 @@ import { User } from '../models/User.js';
 const INVITE_DAYS = 7;
 const MAX_SHARES = 20;
 const HIDDEN = '-_id -userId';
-const EDITABLE = ['painEntries', 'periods', 'doses'];
+const EDITABLE = ['painEntries', 'periods', 'doses', 'events'];
 const NOTES = ' -note -helped -worsened';
 const hash = (token) => createHash('sha256').update(token).digest('hex');
 const nameOf = (user) => user?.name || 'Someone';
@@ -145,11 +145,12 @@ export function shareRoutes(config) {
     const own = { userId: owner._id };
     const fields = share.notes ? HIDDEN : HIDDEN + NOTES;
     const read = (name) => RECORDS[name].find(own).select(fields).sort('_id').lean();
-    const [labels, painEntries, periods, doses] = await Promise.all([
+    const [labels, painEntries, periods, doses, events] = await Promise.all([
       RECORDS.labels.find(own).select('id name color archived -_id').sort('_id').lean(),
       read('painEntries'),
       read('periods'),
       share.medicines ? read('doses') : [],
+      share.notes ? read('events') : [],
     ]);
     // Their captions come along, so a 6 means what it means to them.
     const { captionSet, levelCaptions } = owner.preferences?.settings ?? {};
@@ -161,6 +162,7 @@ export function shareRoutes(config) {
       painEntries,
       periods,
       doses,
+      events,
     });
   });
 

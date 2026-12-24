@@ -38,6 +38,8 @@ function upgradeSettings(settings = {}) {
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
+    // Used to be a plain average.
+    dayLevel: settings.dayLevel === 'worst' ? 'worst' : DEFAULT_SETTINGS.dayLevel,
     levelCaptions: isFlat ? { function: captions } : captions,
   };
 }

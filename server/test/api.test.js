@@ -416,3 +416,20 @@ test('edit access is off by default, and hiding something turns it off', async (
   );
   assert.equal(mine.addedBy, undefined);
 });
+
+test('special events save, and are shared only along with notes', async () => {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  const event = { id: 'v1', name: 'ER trip', start: '2026-03-01', end: '2026-03-02' };
+  await max('PATCH', '/tracker', { upserts: { events: [event] } });
+  assert.equal((await max('GET', '/tracker')).body.events[0].name, 'ER trip');
+  const { id } = await shareLog(max, landy, {});
+  const read = async () => (await landy('GET', `/shares/${id}/log`)).body.events;
+  assert.deepEqual(await read(), []);
+  await max('PATCH', `/shares/${id}`, { edit: true });
+  assert.equal((await read()).length, 1);
+  await landy('PATCH', `/shares/${id}/log`, {
+    upserts: { events: [{ ...event, id: 'v2', name: 'Surgery' }] },
+  });
+  assert.equal((await read())[1].addedBy.name, 'Landy');
+});

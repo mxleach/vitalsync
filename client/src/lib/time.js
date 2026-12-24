@@ -23,6 +23,15 @@ export function timestampFor(day, time) {
   return new Date(year, month - 1, date, hours, minutes).getTime();
 }
 
+// A clock time that hasn't come yet today means last night.
+export function mostRecentTime(time, now) {
+  const today = timestampFor(dayKey(now), time);
+  if (today <= now) return today;
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return yesterday.getTime();
+}
+
 export function formatTime(value) {
   return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }

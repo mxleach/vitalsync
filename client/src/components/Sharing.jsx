@@ -6,7 +6,7 @@ import CopyField from './CopyField';
 
 const PERMISSIONS = [
   { id: 'medicines', name: 'See medicines' },
-  { id: 'notes', name: 'See notes' },
+  { id: 'notes', name: 'See notes and special events' },
   { id: 'edit', name: 'Add and edit entries' },
 ];
 
@@ -72,8 +72,8 @@ export default function Sharing({ onOpen }) {
         onChange={(changes) => setPermissions({ ...permissions, ...changes })}
       />
       <p className="muted">
-        Editing includes your medicines and notes. Their name shows on anything they add
-        or change, and they can only delete what they added.
+        Editing includes your medicines, notes and special events. Their name shows on
+        anything they add or change, and they can only delete what they added.
       </p>
       <div className="actions">
         <button className="button primary" onClick={invite}>

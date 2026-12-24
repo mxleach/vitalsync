@@ -33,6 +33,13 @@ export function reducer(state, action) {
     case 'periodDeleted':
       return { ...state, periods: remove(state.periods, action.id) };
 
+    case 'eventAdded':
+      return { ...state, events: [...state.events, action.event] };
+    case 'eventChanged':
+      return { ...state, events: update(state.events, action.id, action.changes) };
+    case 'eventDeleted':
+      return { ...state, events: remove(state.events, action.id) };
+
     case 'labelAdded':
       return { ...state, labels: [...state.labels, action.label] };
     case 'labelChanged':

@@ -142,7 +142,7 @@ export default function MedicineForm({ medicine, onClose }) {
         </button>
         {medicine && (
           <button type="button" className="text-button" onClick={archive}>
-            Remove
+            Delete medicine
           </button>
         )}
       </div>

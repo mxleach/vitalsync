@@ -1,18 +1,26 @@
 import { useState } from 'react';
+import { useDayEvents } from '@/hooks/useDayEvents';
 import { useTracker } from '@/hooks/useTracker';
 import { NO_LABEL_COLOR } from '@/lib/color';
+import { dayKey } from '@/lib/time';
+import EventPicker from './EventPicker';
 import { Field } from './Field';
 import LabelEditor from './LabelEditor';
 import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
 import PainGauge from './PainGauge';
 
+const EVENT_LEVEL = 9; // bad enough to ask whether it was a flare-up or a hospital trip
+
 export default function PainLogger({ initialLabelId, onNavigate }) {
-  const { state, dispatch, notify } = useTracker();
+  const { state, dispatch, now, notify } = useTracker();
   const labels = state.labels.filter((l) => !l.archived);
   const [level, setLevel] = useState(3);
   const [labelId, setLabelId] = useState(initialLabelId ?? labels[0]?.id);
   const [note, setNote] = useState('');
+  const dayEvents = useDayEvents(dayKey(now));
+  const [pickedEvents, setPickedEvents] = useState(null);
+  const [showEvents, setShowEvents] = useState(false);
   const [editingLabels, setEditingLabels] = useState(false);
 
   const label = labels.find((l) => l.id === labelId) ?? labels[0];
@@ -23,6 +31,7 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
       type: 'painAdded',
       entry: { id: crypto.randomUUID(), at: Date.now(), note: note.trim(), ...fields },
     });
+    if (pickedEvents) dayEvents.save(pickedEvents);
     notify(message);
     onNavigate(nextView);
   }
@@ -72,6 +81,20 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
+        {showEvents || level >= EVENT_LEVEL || pickedEvents ? (
+          <>
+            <h3>Anything special about today?</h3>
+            <EventPicker
+              value={pickedEvents ?? dayEvents.names}
+              locked={dayEvents.locked}
+              onChange={setPickedEvents}
+            />
+          </>
+        ) : (
+          <button className="text-button" onClick={() => setShowEvents(true)}>
+            Add a special event
+          </button>
+        )}
         <div className="actions">
           <button className="button primary" onClick={() => save('calendar')}>
             Save

@@ -11,6 +11,7 @@ export default function CalendarKey({
   hasMedicines,
   hasHindsight,
   hasStrips,
+  hasEvents,
 }) {
   const { colorBy } = useTracker().state.settings;
   return (
@@ -55,6 +56,12 @@ export default function CalendarKey({
               ))}
             </i>
             Each log that day, in order
+          </span>
+        )}
+        {hasEvents && (
+          <span>
+            <b aria-hidden="true">★</b>
+            Special event
           </span>
         )}
         {hasMedicines && (

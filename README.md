@@ -7,6 +7,7 @@ A pain and medicine tracker for people with chronic conditions. Log how bad it i
 - Log pain on a dial or bar that runs from green to red, or in shades of the label's own color
 - Medicine reminders, as-needed doses, and check-ins on how you felt after
 - Check-ins on a schedule for each thing you're tracking
+- Special events, like a flare-up, ER trip or surgery, starred on the calendar
 - A shaded calendar, with Hindsight for filling in past days or months from memory
 - Sharing, so family or friends can look in or help log, with their own login
 - Accounts that sync across devices and keep working offline
@@ -44,7 +45,7 @@ Changes show right away and save in the background. `client/src/lib/sync.js` com
 
 Someone with edit access can add and change entries but only delete their own. The server writes their name on each change, so it can't be faked.
 
-A day's number is its average, worked out per label, and the worst label wins. Settings can switch it to the worst level. Nearby days and medicines never change it.
+Each label is rated on its own and the worst one sets the day's number. A rating starts as the average, then moves toward the worst log the worse that log was: not at all at 4, all the way from 9 up. Settings can switch it to just the worst level. Nearby days and medicines never change it.
 
 Invite links work once and expire after 7 days. Only their hash is stored. Notes stay private unless the owner turns them on, and the server leaves out anything that isn't shared.
 

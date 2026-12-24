@@ -1,23 +1,29 @@
 import { useState } from 'react';
 import { useLabels } from '@/hooks/useLabels';
 import { useTracker } from '@/hooks/useTracker';
-import { previousDay, summarizeDay } from '@/lib/days';
+import { dayRating, previousDay, summarizeDay } from '@/lib/days';
+import { eventsCovering } from '@/lib/events';
 import { dayKey, timestampFor } from '@/lib/time';
 import AddDoseForm from './AddDoseForm';
 import DoseRow from './DoseRow';
+import EventForm from './EventForm';
+import EventRow from './EventRow';
 import PainForm from './PainForm';
 import PainRow from './PainRow';
 import PeriodRow from './PeriodRow';
 
 const STARTING_LEVEL = 5;
 
-function describeDay(today, yesterday) {
-  if (!today.average) return '';
+function describeDay(today, yesterday, settings) {
+  const rating = dayRating(today, settings);
+  const before = dayRating(yesterday, settings);
+  if (!rating) return '';
   const parts = [];
-  if (today.levels.length > 1)
-    parts.push(`Average ${today.average.level}, worst ${today.worst.level}.`);
-  if (yesterday.average) {
-    const change = today.average.level - yesterday.average.level;
+  const lowest = Math.min(...today.levels.map((l) => l.level));
+  if (lowest < today.worst.level)
+    parts.push(`Between ${lowest} and ${today.worst.level}, rated ${rating.level}.`);
+  if (before) {
+    const change = rating.level - before.level;
     parts.push(
       change === 0
         ? 'Same as the day before.'
@@ -33,17 +39,29 @@ export default function DayDetails({ day, only }) {
   const [adding, setAdding] = useState(null);
   const summary = summarizeDay(state, day, only);
   const { entries, recalled } = summary;
-  const comparison = describeDay(summary, summarizeDay(state, previousDay(day), only));
+  const comparison = describeDay(
+    summary,
+    summarizeDay(state, previousDay(day), only),
+    state.settings,
+  );
+  const events = eventsCovering(state.events, day);
+  const isPastOrToday = day <= dayKey(now);
   const doses = state.doses
     .filter((d) => dayKey(d.takenAt) === day)
     .sort((a, b) => a.takenAt - b.takenAt);
-  const isEmpty = entries.length + recalled.length + doses.length === 0;
+  const isEmpty = entries.length + recalled.length + doses.length + events.length === 0;
   const startAt = day === dayKey(now) ? now : timestampFor(day, '12:00');
   const close = () => setAdding(null);
 
   function addPain(entry) {
     dispatch({ type: 'painAdded', entry: { ...entry, id: crypto.randomUUID() } });
     notify('Entry added');
+    close();
+  }
+
+  function addEvent(event) {
+    dispatch({ type: 'eventAdded', event: { ...event, id: crypto.randomUUID() } });
+    notify('Event added');
     close();
   }
 
@@ -59,6 +77,9 @@ export default function DayDetails({ day, only }) {
       {isEmpty && <p className="muted">Nothing logged.</p>}
       {comparison && <p className="muted">{comparison}</p>}
       <ul>
+        {events.map((event) => (
+          <EventRow key={event.id} event={event} />
+        ))}
         {entries.map((entry) => (
           <PainRow key={entry.id} entry={entry} />
         ))}
@@ -69,13 +90,20 @@ export default function DayDetails({ day, only }) {
           <DoseRow key={dose.id} dose={dose} />
         ))}
       </ul>
-      {!isReadOnly && !adding && day <= dayKey(now) && (
+      {!isReadOnly && !adding && (
         <div className="actions">
-          <button className="button" onClick={() => setAdding('pain')}>
-            Add pain
-          </button>
-          <button className="button" onClick={() => setAdding('dose')}>
-            Add medicine
+          {isPastOrToday && (
+            <>
+              <button className="button" onClick={() => setAdding('pain')}>
+                Add pain
+              </button>
+              <button className="button" onClick={() => setAdding('dose')}>
+                Add medicine
+              </button>
+            </>
+          )}
+          <button className="button" onClick={() => setAdding('event')}>
+            Add event
           </button>
         </div>
       )}
@@ -92,6 +120,13 @@ export default function DayDetails({ day, only }) {
         />
       )}
       {adding === 'dose' && <AddDoseForm startAt={startAt} onDone={close} />}
+      {adding === 'event' && (
+        <EventForm
+          event={{ name: '', start: day, end: day, note: '' }}
+          onSubmit={addEvent}
+          onCancel={close}
+        />
+      )}
     </section>
   );
 }

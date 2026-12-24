@@ -70,12 +70,23 @@ export const RECORDS = {
     ],
     nextCheckInAt: { type: Number, default: null },
   }),
+  events: recordModel('Event', {
+    ...credits,
+    name: { type: String, required: true, maxlength: 80 },
+    start: { type: String, required: true, match: DAY },
+    end: { type: String, required: true, match: DAY },
+    note: text(2000),
+  }),
   painEntries: recordModel('PainEntry', {
     ...credits,
     at: timestamp,
     level,
     labelId: { type: String, default: null },
     note: text(2000),
+    // Only for entries added after the day was over.
+    fromMemory: Boolean,
+    helped: { type: String, maxlength: 2000 },
+    worsened: { type: String, maxlength: 2000 },
   }),
   periods: recordModel('Period', {
     ...credits,

@@ -1,25 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTracker } from '@/hooks/useTracker';
 import { createDose, lastTaken } from '@/lib/schedule';
-import {
-  dayKey,
-  formatDuration,
-  formatTime,
-  HOUR,
-  MINUTE,
-  timestampFor,
-} from '@/lib/time';
+import { formatDuration, formatTime, HOUR } from '@/lib/time';
 import { CheckInChoice, LimitChoice } from './ChoiceWithCustom';
 import { Field } from './Field';
+import TookEarlier from './TookEarlier';
 
 const NEW = 'new';
-
-// A time later than now means last night, not tonight.
-function resolveTime(time, now) {
-  if (!time) return now;
-  const today = timestampFor(dayKey(now), time);
-  return today > now + MINUTE ? today - 24 * HOUR : today;
-}
 
 function DoseForm({ medicine, onDone }) {
   const { state, dispatch, now, notify } = useTracker();
@@ -27,23 +14,21 @@ function DoseForm({ medicine, onDone }) {
     name: '',
     dosage: medicine?.dosage ?? '',
     reason: medicine?.reason ?? '',
-    time: '',
     checkInMinutes: medicine?.checkInMinutes ?? state.settings.checkInMinutes,
     checkInLimit: medicine?.checkInLimit,
     remember: true,
   });
   const change = (changes) => setForm({ ...form, ...changes });
 
-  const takenAt = resolveTime(form.time, now);
+  const formRef = useRef(null);
   const previous = medicine && lastTaken(state.doses, medicine.id);
-  const sincePrevious = previous ? takenAt - previous.takenAt : Infinity;
-  const tooSoon =
+  const isTooSoon = (at) =>
     medicine?.minHoursBetween > 0 &&
-    sincePrevious >= 0 &&
-    sincePrevious < medicine.minHoursBetween * HOUR;
+    previous?.takenAt <= at &&
+    at - previous.takenAt < medicine.minHoursBetween * HOUR;
 
-  function submit(e) {
-    e.preventDefault();
+  function log(at) {
+    if (!formRef.current.reportValidity()) return;
     const taken = {
       ...(medicine ?? {
         id: crypto.randomUUID(),
@@ -59,18 +44,28 @@ function DoseForm({ medicine, onDone }) {
       checkInMinutes: form.checkInMinutes,
       checkInLimit: form.checkInLimit,
     };
-    const at = form.time ? takenAt : Date.now();
     if (!medicine && form.remember) dispatch({ type: 'medicineSaved', medicine: taken });
     dispatch({
       type: 'doseAdded',
       dose: createDose(taken, { takenAt: at, reason: form.reason.trim() }),
     });
-    notify(`${taken.name} logged at ${formatTime(at)}`);
+    notify(
+      isTooSoon(at)
+        ? `Logged. That’s only ${formatDuration(at - previous.takenAt)} after your last one.`
+        : `${taken.name} logged at ${formatTime(at)}`,
+    );
     onDone();
   }
 
   return (
-    <form className="inset" onSubmit={submit}>
+    <form
+      ref={formRef}
+      className="inset"
+      onSubmit={(e) => {
+        e.preventDefault();
+        log(Date.now());
+      }}
+    >
       {!medicine && (
         <Field label="Medicine">
           <input
@@ -114,14 +109,6 @@ function DoseForm({ medicine, onDone }) {
             onChange={(e) => change({ dosage: e.target.value })}
           />
         </Field>
-        <Field label="Time, if not now">
-          <input
-            id="dose-time"
-            type="time"
-            value={form.time}
-            onChange={(e) => change({ time: e.target.value })}
-          />
-        </Field>
         <CheckInChoice
           id="dose-check-in"
           label="Ask how I feel"
@@ -148,13 +135,16 @@ function DoseForm({ medicine, onDone }) {
           Keep it in my list
         </label>
       )}
-      {tooSoon && (
+      {isTooSoon(now) && (
         <p className="warning">
-          You set at least {medicine.minHoursBetween}h between doses. This is{' '}
-          {formatDuration(sincePrevious)} after your last one.
+          You set at least {medicine.minHoursBetween}h between doses. It’s been{' '}
+          {formatDuration(now - previous.takenAt)} since your last one.
         </p>
       )}
-      <button className="button primary">Log it</button>
+      <div className="actions">
+        <button className="button primary">Took it now</button>
+        <TookEarlier onPick={log} />
+      </div>
     </form>
   );
 }

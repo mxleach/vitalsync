@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useDayEvents } from '@/hooks/useDayEvents';
 import { useLabels } from '@/hooks/useLabels';
 import { useTracker } from '@/hooks/useTracker';
-import { dateTimeInputValue } from '@/lib/time';
+import { dateTimeInputValue, dayKey } from '@/lib/time';
+import EventPicker from './EventPicker';
 import { Field } from './Field';
 import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
@@ -14,14 +16,29 @@ export default function PainForm({ entry, onSubmit, onCancel, onDelete }) {
     level: entry.level,
     labelId: entry.labelId,
     note: entry.note,
+    helped: entry.helped ?? '',
+    worsened: entry.worsened ?? '',
     at: dateTimeInputValue(entry.at),
   });
+  const day = form.at.slice(0, 10) || dayKey(now);
+  const dayEvents = useDayEvents(day);
+  const [pickedEvents, setPickedEvents] = useState(null);
+  // New entries for a day that's over are hindsight. Editing doesn't change that later.
+  const fromMemory = entry.id ? Boolean(entry.fromMemory) : day < dayKey(now);
   const change = (changes) => setForm((current) => ({ ...current, ...changes }));
   const label = labelFor(form.labelId);
 
   function submit(e) {
     e.preventDefault();
-    onSubmit({ ...form, note: form.note.trim(), at: new Date(form.at).getTime() });
+    onSubmit({
+      ...form,
+      fromMemory,
+      note: form.note.trim(),
+      helped: form.helped.trim(),
+      worsened: form.worsened.trim(),
+      at: new Date(form.at).getTime(),
+    });
+    if (pickedEvents) dayEvents.save(pickedEvents);
   }
 
   return (
@@ -53,6 +70,29 @@ export default function PainForm({ entry, onSubmit, onCancel, onDelete }) {
           onChange={(e) => change({ at: e.target.value })}
         />
       </Field>
+      {fromMemory && (
+        <>
+          <p className="muted">This is a past day, so it’s marked as from memory.</p>
+          <Field label="What helped?">
+            <input
+              id="pain-helped"
+              placeholder="Optional"
+              maxLength="2000"
+              value={form.helped}
+              onChange={(e) => change({ helped: e.target.value })}
+            />
+          </Field>
+          <Field label="What made it worse?">
+            <input
+              id="pain-worsened"
+              placeholder="Optional"
+              maxLength="2000"
+              value={form.worsened}
+              onChange={(e) => change({ worsened: e.target.value })}
+            />
+          </Field>
+        </>
+      )}
       <Field label="Note">
         <textarea
           id="pain-form-note"
@@ -61,6 +101,12 @@ export default function PainForm({ entry, onSubmit, onCancel, onDelete }) {
           onChange={(e) => change({ note: e.target.value })}
         />
       </Field>
+      <h3>Special event that day?</h3>
+      <EventPicker
+        value={pickedEvents ?? dayEvents.names}
+        locked={dayEvents.locked}
+        onChange={setPickedEvents}
+      />
       <div className="actions">
         <button className="button primary">Save</button>
         <button type="button" className="button" onClick={onCancel}>

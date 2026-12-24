@@ -9,16 +9,26 @@ export function previousDay(day) {
   return dayKey(new Date(year, month - 1, date - 1));
 }
 
-// Averages each label on its own and goes by the worst one. Averaging everything together
-// would make a day look better for having a mild headache on top of bad back pain.
-function averageByLabel(levels) {
+// How much a day's worst level counts over its average: not at all at 4, fully from 9 up.
+// A 1 in the morning doesn't soften a 10 that night.
+const pullOfWorst = (worst) => Math.min(1, Math.max(0, (worst - 4) / 5));
+
+function rate(levels) {
+  const average = mean(levels);
+  const worst = Math.max(...levels);
+  return average + (worst - average) * pullOfWorst(worst);
+}
+
+// Rates each label on its own and goes by the worst one, so a mild headache can't make a
+// day of bad back pain look better.
+function rateDay(levels) {
   const labelIds = new Set(levels.filter((l) => !l.isFree).map((l) => l.labelId));
   if (labelIds.size === 0) return { level: 0, labelId: null };
   return [...labelIds]
     .map((labelId) => ({
       labelId,
       // "No pain" covers every label.
-      level: mean(
+      level: rate(
         levels.filter((l) => l.isFree || l.labelId === labelId).map((l) => l.level),
       ),
     }))
@@ -37,14 +47,17 @@ export function summarizeDay({ painEntries, periods }, day, only = null) {
     ? entries.map((e) => ({ ...e, isFree: isPainFree(e) }))
     : recalled.map((p) => ({ labelId: p.labelId, level: averageLevel(p) }));
   if (levels.length === 0)
-    return { entries, recalled, levels, average: null, worst: null };
+    return { entries, recalled, levels, overall: null, worst: null };
 
-  const average = averageByLabel(levels);
+  const overall = rateDay(levels);
   return {
     entries,
     recalled,
     levels,
-    average: { ...average, level: roundLevel(average.level, 0.5) },
+    overall: { ...overall, level: roundLevel(overall.level, 0.5) },
     worst: levels.reduce((top, next) => (next.level > top.level ? next : top)),
   };
 }
+
+export const dayRating = ({ overall, worst }, { dayLevel }) =>
+  dayLevel === 'worst' ? worst : overall;

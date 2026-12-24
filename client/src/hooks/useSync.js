@@ -97,7 +97,8 @@ export function useSync({ state, dispatch, user }) {
     if (!userId) return;
     const cache = loadCache(userId);
     if (cache) {
-      synced.current = cache.synced;
+      // A copy saved by an older version is missing any newer kinds of entry.
+      synced.current = { ...NOTHING_SAVED, ...cache.synced };
       latest.current = withDefaults(cache.state);
       dispatch({ type: 'loaded', state: latest.current });
     }

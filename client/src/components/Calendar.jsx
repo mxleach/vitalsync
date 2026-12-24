@@ -33,6 +33,9 @@ export default function Calendar() {
     periods: state.periods.filter(
       (p) => p.start.slice(0, 7) <= monthKey && monthKey <= p.end.slice(0, 7),
     ),
+    events: state.events.filter(
+      (e) => e.start.slice(0, 7) <= monthKey && monthKey <= e.end.slice(0, 7),
+    ),
     doses: state.doses.filter(
       (d) => d.status === 'taken' && dayKey(d.takenAt).startsWith(monthKey),
     ),
@@ -138,7 +141,10 @@ export default function Calendar() {
               new Set(inMonth.pain.map((e) => dayKey(e.at))).size < inMonth.pain.length
             }
             hasMedicines={inMonth.doses.length > 0}
-            hasHindsight={inMonth.periods.length > 0}
+            hasHindsight={
+              inMonth.periods.length > 0 || inMonth.pain.some((e) => e.fromMemory)
+            }
+            hasEvents={inMonth.events.length > 0}
           />
         )}
         {!isReadOnly && (
@@ -154,7 +160,12 @@ export default function Calendar() {
       </section>
       {!hindsight && <DayDetails key={selectedDay} day={selectedDay} only={shownLabel} />}
       {hindsight && days && (
-        <HindsightForm start={days.start} end={days.end} onClose={clear} />
+        <HindsightForm
+          key={`${days.start}-${days.end}`}
+          start={days.start}
+          end={days.end}
+          onClose={clear}
+        />
       )}
     </div>
   );

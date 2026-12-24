@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { useTracker } from '@/hooks/useTracker';
 import { createDose, remindersForDay } from '@/lib/schedule';
 import { dayKey, formatDuration, formatTime, MINUTE } from '@/lib/time';
+import DoseEditForm from './DoseEditForm';
+import TookEarlier from './TookEarlier';
 
 function describe({ status, dose, dueAt, snoozedUntil }, now) {
   if (status === 'taken') return `Taken at ${formatTime(dose.takenAt)}`;
@@ -15,7 +18,7 @@ function Reminder({ reminder }) {
   const { state, dispatch, now, notify } = useTracker();
   const { snoozeMinutes } = state.settings;
   const { medicine, dueAt, slot, status, dose } = reminder;
-  const isLate = status === 'due' && now - dueAt > 5 * MINUTE;
+  const [editing, setEditing] = useState(false);
 
   function log(takenAt, newStatus = 'taken') {
     dispatch({
@@ -48,11 +51,7 @@ function Reminder({ reminder }) {
             <button className="button primary" onClick={() => log(Date.now())}>
               Took it now
             </button>
-            {isLate && (
-              <button className="button" onClick={() => log(dueAt)}>
-                Took it at {formatTime(dueAt)}
-              </button>
-            )}
+            <TookEarlier dueAt={dueAt} onPick={(at) => log(at)} />
             {status === 'due' && (
               <button className="text-button" onClick={snooze}>
                 Snooze {snoozeMinutes} min
@@ -65,13 +64,11 @@ function Reminder({ reminder }) {
         )}
       </div>
       {dose && (
-        <button
-          className="text-button"
-          onClick={() => dispatch({ type: 'doseDeleted', id: dose.id })}
-        >
-          Undo
+        <button className="text-button" onClick={() => setEditing(!editing)}>
+          {editing ? 'Close' : 'Edit'}
         </button>
       )}
+      {dose && editing && <DoseEditForm dose={dose} onDone={() => setEditing(false)} />}
     </li>
   );
 }

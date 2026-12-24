@@ -10,6 +10,7 @@ export const emptyState = () => ({
   doses: [],
   painEntries: [],
   periods: [],
+  events: [],
   snoozed: {},
   checkInStatus: {},
   settings: DEFAULT_SETTINGS,

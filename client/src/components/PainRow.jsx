@@ -27,7 +27,20 @@ export default function PainRow({ entry }) {
         <Swatch color={label.color} level={entry.level} />
         <div>
           <strong>{isPainFree(entry) ? 'No pain' : label.name}</strong>
-          <small>{formatTime(entry.at)}</small>
+          <small>
+            {formatTime(entry.at)}
+            {entry.fromMemory && ', from memory'}
+          </small>
+          {entry.helped && (
+            <p className="note">
+              <b>Helped:</b> {entry.helped}
+            </p>
+          )}
+          {entry.worsened && (
+            <p className="note">
+              <b>Worse:</b> {entry.worsened}
+            </p>
+          )}
           {entry.note && <p className="note">{entry.note}</p>}
           <Credits entry={entry} />
         </div>

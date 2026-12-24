@@ -1,4 +1,11 @@
-export const COLLECTIONS = ['labels', 'medicines', 'doses', 'painEntries', 'periods'];
+export const COLLECTIONS = [
+  'labels',
+  'medicines',
+  'doses',
+  'painEntries',
+  'periods',
+  'events',
+];
 const PREFERENCES = ['settings', 'snoozed', 'checkInStatus'];
 
 const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);

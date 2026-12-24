@@ -5,7 +5,14 @@ import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
 import SeverityBar from './SeverityBar';
 
-export default function PeriodForm({ period, children, onSubmit, onCancel, onDelete }) {
+export default function PeriodForm({
+  period,
+  children,
+  footer,
+  onSubmit,
+  onCancel,
+  onDelete,
+}) {
   const { labelFor } = useLabels();
   const [isRange, setIsRange] = useState(period.low !== period.high);
   const [low, setLow] = useState(period.low);
@@ -120,6 +127,7 @@ export default function PeriodForm({ period, children, onSubmit, onCancel, onDel
           onChange={(e) => setNote(e.target.value)}
         />
       </Field>
+      {footer}
       <div className="actions">
         <button className="button primary">Save</button>
         <button type="button" className="button" onClick={onCancel}>

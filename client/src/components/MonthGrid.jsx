@@ -3,7 +3,8 @@ import { useLabels } from '@/hooks/useLabels';
 import { useShade } from '@/hooks/useShade';
 import { useTracker } from '@/hooks/useTracker';
 import { readableInk } from '@/lib/color';
-import { summarizeDay } from '@/lib/days';
+import { dayRating, summarizeDay } from '@/lib/days';
+import { eventsCovering } from '@/lib/events';
 import { dayKey, timestampFor, WEEKDAYS } from '@/lib/time';
 
 const MAX_DOTS = 3;
@@ -17,13 +18,15 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
   const { state, now, isShared } = useTracker();
   const { labelFor } = useLabels();
   const { shadeFor } = useShade();
-  const { entries, recalled, levels, average, worst } = summarizeDay(state, day, only);
-  const shown = state.settings.dayLevel === 'worst' ? worst : average;
+  const rated = summarizeDay(state, day, only);
+  const { entries, recalled, levels, worst } = rated;
+  const shown = dayRating(rated, state.settings);
+  const events = eventsCovering(state.events, day);
   const shade = shown && shadeFor(labelFor(shown.labelId).color, shown.level);
-  const isRecalled = entries.length === 0;
+  const isRecalled = entries.every((e) => e.fromMemory);
   const doses = state.doses.filter((d) => dayKey(d.takenAt) === day);
   const tookMedicine = doses.some((d) => d.status === 'taken');
-  const helper = [...entries, ...recalled, ...doses]
+  const helper = [...entries, ...recalled, ...doses, ...events]
     .flatMap((e) => [e.editedBy, e.addedBy])
     .find((credit) => credit && (isShared || credit.id !== user?.id));
   const labels = [...new Set([...entries, ...recalled].map((e) => e.labelId))]
@@ -37,6 +40,7 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
     shown && `${shown.level} of 10${isRecalled ? ', from memory' : ''}`,
     levels.length > 1 && `worst ${worst.level}`,
     ...labels.map((l) => l.name),
+    ...events.map((e) => e.name),
     tookMedicine && 'medicine taken',
     helper && `changed by ${helper.name}`,
   ]
@@ -59,7 +63,10 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
       }
       onClick={onSelect && (() => onSelect(day))}
     >
-      <span>{Number(day.slice(-2))}</span>
+      <span>
+        {Number(day.slice(-2))}
+        {events.length > 0 && <b className="star">★</b>}
+      </span>
       {shown && <strong>{shown.level}</strong>}
       <span className="dots">
         {labels.slice(0, MAX_DOTS).map((l) => (

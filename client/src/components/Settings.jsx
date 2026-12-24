@@ -24,8 +24,8 @@ const COLOR_MODES = [
   { id: 'label', name: 'Label’s color' },
 ];
 const DAY_LEVELS = [
-  { id: 'average', name: 'Average' },
-  { id: 'worst', name: 'Worst' },
+  { id: 'overall', name: 'Whole day' },
+  { id: 'worst', name: 'Worst moment' },
 ];
 const SNOOZE_OPTIONS = [5, 10, 15, 20, 30, 45, 60, 120].map((m) => [m, formatMinutes(m)]);
 
@@ -98,7 +98,7 @@ export default function Settings({ onSignUp, onLogIn, onOpenShare }) {
           onChange={(id) => change({ colorBy: id })}
         />
         <Choices
-          label="Rate each day by its"
+          label="Rate each day by"
           options={DAY_LEVELS}
           value={dayLevel}
           onChange={(id) => change({ dayLevel: id })}

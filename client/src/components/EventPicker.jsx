@@ -1,57 +1,75 @@
-import { useState } from 'react';
-import { EVENT_NAMES } from '@/lib/events';
+import { useId, useState } from 'react';
+import { useEventNames } from '@/hooks/useEventNames';
 
-// `locked` names can't be turned off here, like a hospital stay that covers other days too.
+// `value` is the list of names picked. `locked` ones can't be turned off here, like a
+// hospital stay that covers other days too.
 export default function EventPicker({ value, locked = [], onChange }) {
-  const [custom, setCustom] = useState(null);
-  const names = [...new Set([...EVENT_NAMES, ...value])];
+  const { names, canEdit, remember, forget } = useEventNames();
+  const [draft, setDraft] = useState('');
+  const inputId = useId();
+  const shown = [...new Set([...names, ...value])];
 
-  function toggle(name) {
+  const toggle = (name) =>
     onChange(value.includes(name) ? value.filter((n) => n !== name) : [...value, name]);
-  }
 
-  function addCustom() {
-    const name = custom.trim();
-    if (name && !value.includes(name)) onChange([...value, name]);
-    setCustom(null);
+  function add() {
+    const name = draft.trim();
+    if (!name) return;
+    const match = shown.find((n) => n.toLowerCase() === name.toLowerCase()) ?? name;
+    remember(match);
+    if (!value.includes(match)) onChange([...value, match]);
+    setDraft('');
   }
 
   return (
     <div className="event-picker">
-      <div className="label-picker" role="group" aria-label="Special events">
-        {names.map((name) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={value.includes(name)}
-            disabled={locked.includes(name)}
-            onClick={() => toggle(name)}
-          >
-            {name}
-          </button>
-        ))}
-        {custom === null && (
-          <button type="button" onClick={() => setCustom('')}>
-            Something else
-          </button>
-        )}
-      </div>
-      {custom !== null && (
+      {shown.length > 0 && (
+        <div className="label-picker" role="group" aria-label="Special events">
+          {shown.map((name) => {
+            const isPicked = value.includes(name);
+            return (
+              <span className="event-label" key={name}>
+                <button
+                  type="button"
+                  aria-pressed={isPicked}
+                  disabled={locked.includes(name)}
+                  onClick={() => toggle(name)}
+                >
+                  {name}
+                </button>
+                {canEdit && !isPicked && (
+                  <button
+                    type="button"
+                    className="remove"
+                    aria-label={`Remove the ${name} label`}
+                    onClick={() => forget(name)}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      <div className="add-event">
         <input
-          aria-label="Name the event"
-          placeholder="Name it, then press return"
-          autoFocus
+          id={inputId}
+          aria-label="New event label"
+          placeholder="Flare-up, ER trip, surgery…"
           maxLength="80"
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
-          onBlur={addCustom}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            e.currentTarget.blur();
+            add();
           }}
         />
-      )}
+        <button type="button" className="button" disabled={!draft.trim()} onClick={add}>
+          Add
+        </button>
+      </div>
     </div>
   );
 }

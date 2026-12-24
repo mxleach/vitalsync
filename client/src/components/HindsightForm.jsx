@@ -4,7 +4,7 @@ import { useLabels } from '@/hooks/useLabels';
 import { useTracker } from '@/hooks/useTracker';
 import { countDays, formatDays } from '@/lib/periods';
 import { timestampFor } from '@/lib/time';
-import EventPicker from './EventPicker';
+import EventToggle from './EventToggle';
 import PainForm from './PainForm';
 import PeriodForm from './PeriodForm';
 
@@ -56,14 +56,11 @@ export default function HindsightForm({ start, end, onClose }) {
         <PeriodForm
           period={{ ...blank, low: STARTING_LEVEL, high: STARTING_LEVEL }}
           footer={
-            <>
-              <h3>Special event on all these days?</h3>
-              <EventPicker
-                value={pickedEvents ?? rangeEvents.names}
-                locked={rangeEvents.locked}
-                onChange={setPickedEvents}
-              />
-            </>
+            <EventToggle
+              value={pickedEvents ?? rangeEvents.names}
+              locked={rangeEvents.locked}
+              onChange={setPickedEvents}
+            />
           }
           onSubmit={addPeriod}
           onCancel={onClose}

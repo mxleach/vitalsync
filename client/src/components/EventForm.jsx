@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { EVENT_NAMES } from '@/lib/events';
+import { useEventNames } from '@/hooks/useEventNames';
 import { Field } from './Field';
 
 export default function EventForm({ event, onSubmit, onCancel, onDelete }) {
+  const { names, remember } = useEventNames();
   const [form, setForm] = useState({
     name: event.name,
     start: event.start,
@@ -13,7 +14,9 @@ export default function EventForm({ event, onSubmit, onCancel, onDelete }) {
 
   function submit(e) {
     e.preventDefault();
-    onSubmit({ ...form, name: form.name.trim(), note: form.note.trim() });
+    const name = form.name.trim();
+    remember(name);
+    onSubmit({ ...form, name, note: form.note.trim() });
   }
 
   return (
@@ -23,13 +26,14 @@ export default function EventForm({ event, onSubmit, onCancel, onDelete }) {
           id="event-name"
           required
           pattern=".*\S.*"
+          placeholder="Flare-up, ER trip, surgery…"
           maxLength="80"
           value={form.name}
           onChange={(e) => change({ name: e.target.value })}
         />
       </Field>
       <div className="label-picker">
-        {EVENT_NAMES.map((name) => (
+        {names.map((name) => (
           <button
             type="button"
             key={name}

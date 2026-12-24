@@ -46,6 +46,7 @@ function Shell({ link, onInviteDone }) {
   const { sharedWithMe } = useShares();
   useTheme(state.settings.theme);
   const [view, setView] = useState(startingView(link));
+  const [calendarDay, setCalendarDay] = useState(null);
   const [shareId, setShareId] = useState(null);
   const openShare = sharedWithMe.find((s) => s.id === shareId);
   const dueCount = remindersForDay(state, dayKey(now), now).filter(
@@ -53,7 +54,8 @@ function Shell({ link, onInviteDone }) {
   ).length;
   const checkIns = state.doses.filter((d) => d.nextCheckInAt && d.nextCheckInAt <= now);
 
-  function navigate(next) {
+  function navigate(next, day = null) {
+    setCalendarDay(day);
     setView(next);
     window.scrollTo(0, 0);
   }
@@ -138,7 +140,11 @@ function Shell({ link, onInviteDone }) {
           </div>
         )}
         {view === 'calendar' &&
-          (openShare ? <SharedLog key={shareId} share={openShare} /> : <Calendar />)}
+          (openShare ? (
+            <SharedLog key={shareId} share={openShare} />
+          ) : (
+            <Calendar startDay={calendarDay} />
+          ))}
         {view === 'settings' && (
           <Settings
             onSignUp={() => navigate('signUp')}

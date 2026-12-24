@@ -7,7 +7,7 @@ A pain and medicine tracker for people with chronic conditions. Log how bad it i
 - Log pain on a dial or bar that runs from green to red, or in shades of the label's own color
 - Medicine reminders, as-needed doses, and check-ins on how you felt after
 - Check-ins on a schedule for each thing you're tracking
-- Special events, like a flare-up, ER trip or surgery, starred on the calendar
+- Special events with your own labels, like a flare-up or surgery, starred on the calendar
 - A shaded calendar, with Hindsight for filling in past days or months from memory
 - Sharing, so family or friends can look in or help log, with their own login
 - Accounts that sync across devices and keep working offline

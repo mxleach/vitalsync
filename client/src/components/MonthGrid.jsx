@@ -23,7 +23,8 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
   const shown = dayRating(rated, state.settings);
   const events = eventsCovering(state.events, day);
   const shade = shown && shadeFor(labelFor(shown.labelId).color, shown.level);
-  const isRecalled = entries.every((e) => e.fromMemory);
+  // Any hindsight on the day shows, even next to something logged at the time.
+  const isRecalled = entries.length === 0 || entries.some((e) => e.fromMemory);
   const doses = state.doses.filter((d) => dayKey(d.takenAt) === day);
   const tookMedicine = doses.some((d) => d.status === 'taken');
   const helper = [...entries, ...recalled, ...doses, ...events]
@@ -37,7 +38,7 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
       month: 'long',
       day: 'numeric',
     }),
-    shown && `${shown.level} of 10${isRecalled ? ', from memory' : ''}`,
+    shown && `${shown.level} of 10${isRecalled ? ', some or all from memory' : ''}`,
     levels.length > 1 && `worst ${worst.level}`,
     ...labels.map((l) => l.name),
     ...events.map((e) => e.name),

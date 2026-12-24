@@ -1,39 +1,52 @@
 import { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
 import { useDayEvents } from '@/hooks/useDayEvents';
+import { useMemory } from '@/hooks/useMemory';
 import { useTracker } from '@/hooks/useTracker';
 import { NO_LABEL_COLOR } from '@/lib/color';
-import { dayKey } from '@/lib/time';
-import EventPicker from './EventPicker';
+import { nextGreeting } from '@/lib/greetings';
+import { dateTimeInputValue, dayKey } from '@/lib/time';
+import EventToggle from './EventToggle';
 import { Field } from './Field';
 import LabelEditor from './LabelEditor';
 import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
+import MemoryFields from './MemoryFields';
 import PainGauge from './PainGauge';
 
-const EVENT_LEVEL = 9; // bad enough to ask whether it was a flare-up or a hospital trip
-
 export default function PainLogger({ initialLabelId, onNavigate }) {
+  const { user } = useAuth();
   const { state, dispatch, now, notify } = useTracker();
+  const [greeting] = useState(() => nextGreeting(user?.name));
   const labels = state.labels.filter((l) => !l.archived);
   const [level, setLevel] = useState(3);
   const [labelId, setLabelId] = useState(initialLabelId ?? labels[0]?.id);
   const [note, setNote] = useState('');
-  const dayEvents = useDayEvents(dayKey(now));
+  const [when, setWhen] = useState(''); // empty means now
+  const day = when.slice(0, 10) || dayKey(now);
+  const memory = useMemory(day);
+  const dayEvents = useDayEvents(day);
   const [pickedEvents, setPickedEvents] = useState(null);
-  const [showEvents, setShowEvents] = useState(false);
   const [editingLabels, setEditingLabels] = useState(false);
 
   const label = labels.find((l) => l.id === labelId) ?? labels[0];
   const color = label?.color ?? NO_LABEL_COLOR;
 
   function add(fields, message, nextView) {
+    const at = when ? Math.min(new Date(when).getTime(), Date.now()) : Date.now();
     dispatch({
       type: 'painAdded',
-      entry: { id: crypto.randomUUID(), at: Date.now(), note: note.trim(), ...fields },
+      entry: {
+        id: crypto.randomUUID(),
+        at,
+        note: note.trim(),
+        ...memory.fields,
+        ...fields,
+      },
     });
     if (pickedEvents) dayEvents.save(pickedEvents);
     notify(message);
-    onNavigate(nextView);
+    onNavigate(nextView, day);
   }
 
   const save = (nextView) =>
@@ -48,7 +61,7 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
   return (
     <div className="logger">
       <section>
-        <h1>How bad is it right now?</h1>
+        <h1>{greeting}</h1>
         <PainGauge
           color={color}
           value={level}
@@ -73,6 +86,32 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
         ) : (
           <LabelPicker value={label?.id} onChange={setLabelId} />
         )}
+        {when ? (
+          <>
+            <Field label="When">
+              <input
+                id="pain-when"
+                type="datetime-local"
+                max={dateTimeInputValue(now)}
+                value={when}
+                onChange={(e) => setWhen(e.target.value)}
+              />
+            </Field>
+            <button className="text-button" onClick={() => setWhen('')}>
+              Use now instead
+            </button>
+          </>
+        ) : (
+          <button
+            className="text-button when-toggle"
+            onClick={() => setWhen(dateTimeInputValue(now))}
+          >
+            Log it for an earlier time or day
+          </button>
+        )}
+        {memory.isPast && (
+          <MemoryFields value={memory.value} onChange={memory.onChange} />
+        )}
         <Field label="Note">
           <input
             id="pain-note"
@@ -81,20 +120,11 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
-        {showEvents || level >= EVENT_LEVEL || pickedEvents ? (
-          <>
-            <h3>Anything special about today?</h3>
-            <EventPicker
-              value={pickedEvents ?? dayEvents.names}
-              locked={dayEvents.locked}
-              onChange={setPickedEvents}
-            />
-          </>
-        ) : (
-          <button className="text-button" onClick={() => setShowEvents(true)}>
-            Add a special event
-          </button>
-        )}
+        <EventToggle
+          value={pickedEvents ?? dayEvents.names}
+          locked={dayEvents.locked}
+          onChange={setPickedEvents}
+        />
         <div className="actions">
           <button className="button primary" onClick={() => save('calendar')}>
             Save
@@ -103,7 +133,7 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
             Save and log a medicine
           </button>
           <button className="text-button" onClick={saveNoPain}>
-            No pain today
+            {memory.isPast ? 'No pain that day' : 'No pain today'}
           </button>
         </div>
       </section>

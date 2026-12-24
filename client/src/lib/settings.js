@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = {
   halfSteps: true,
   captionSet: 'function',
   levelCaptions: {}, // rewritten captions only: { function: { 6: '…' } }
+  eventNames: [], // labels for special events, all made by the person
   snoozeMinutes: 10,
   checkInMinutes: 60,
   checkInLimit: 0, // how many times to ask after a dose, 0 for no limit

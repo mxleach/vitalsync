@@ -489,7 +489,48 @@ nav b {
   line-height: 1;
   text-align: center;
 }
-.event-picker input {
+.event-label {
+  position: relative;
+}
+.label-picker .remove {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+}
+.remove {
+  font-size: 0;
+}
+.remove::after {
+  content: '×';
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--ground);
+  font-size: 14px;
+  line-height: 1;
+}
+.event-picker .label-picker {
+  gap: 12px;
+  margin-top: 12px;
+}
+.add-event {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.event-toggle {
+  margin-top: 8px;
+}
+.when-toggle {
   margin-top: 8px;
 }
 .label-picker button:disabled {
@@ -765,8 +806,17 @@ nav b {
   border-radius: 50%;
   background: #16181d;
 }
+.dial-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .dial-end {
   position: absolute;
+  color: #16181d;
+  text-shadow:
+    0 0 4px #fff,
+    0 0 2px #fff;
   bottom: 7.2%;
   left: 36%;
   font-size: 14px;

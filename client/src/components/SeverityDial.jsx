@@ -19,6 +19,31 @@ function positionAt(event, element) {
   return swept < SWEEP + (360 - SWEEP) / 2 ? MAX_LEVEL : 0;
 }
 
+// Lines around the outside edge, long for whole levels and short for halves.
+const TICKS = Array.from({ length: MAX_LEVEL * 2 + 1 }, (_, i) => i / 2);
+
+function Ticks({ shadeFor }) {
+  return (
+    <svg className="dial-ticks" viewBox="0 0 100 100" aria-hidden="true">
+      {TICKS.map((level) => {
+        const isWhole = Number.isInteger(level);
+        return (
+          <line
+            key={level}
+            x1="50"
+            x2="50"
+            y1="4.6"
+            y2={isWhole ? 9.4 : 7.2}
+            stroke={readableInk(shadeFor(level))}
+            strokeWidth={isWhole ? 0.7 : 0.4}
+            transform={`rotate(${START + level * STEP} 50 50)`}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export default function SeverityDial({ color, value, caption, onChange }) {
   const { notchRef, positionRef, position, moveTo, settle, sliderProps } = useGauge({
     value,
@@ -70,9 +95,10 @@ export default function SeverityDial({ color, value, caption, onChange }) {
       <div
         className="dial-track"
         style={{
-          background: `conic-gradient(from ${START}deg, ${ramp.join(', ')}, var(--ground) ${SWEEP}deg)`,
+          background: `conic-gradient(from ${START}deg, ${ramp.join(', ')}, transparent ${SWEEP}deg), ${chromeGradient(tint, 20)}`,
         }}
       />
+      <Ticks shadeFor={(level) => shadeFor(color, level)} />
       <span className="dial-end">0</span>
       <span className="dial-end">{MAX_LEVEL}</span>
       <div className="dial-rim" style={{ background: chromeGradient(tint, 110) }} />

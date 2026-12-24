@@ -2,22 +2,22 @@ import { useState } from 'react';
 import { useRangeSelection } from '@/hooks/useRangeSelection';
 import { useTracker } from '@/hooks/useTracker';
 import { daysInMonths } from '@/lib/periods';
-import { dayKey } from '@/lib/time';
+import { dayKey, timestampFor } from '@/lib/time';
 import DayDetails from './DayDetails';
 import HindsightForm from './HindsightForm';
 import CalendarKey from './CalendarKey';
 import MonthGrid from './MonthGrid';
 import YearGrid from './YearGrid';
 
-export default function Calendar() {
+export default function Calendar({ startDay }) {
   const { state, now, isReadOnly } = useTracker();
   const [only, setOnly] = useState(null); // one label, or null for all of them
   const today = dayKey(now);
   const thisMonth = today.slice(0, 7);
+  const [selectedDay, setSelectedDay] = useState(startDay ?? today);
   const [month, setMonth] = useState(
-    () => new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1),
+    () => new Date(timestampFor(`${selectedDay.slice(0, 7)}-01`, '00:00')),
   );
-  const [selectedDay, setSelectedDay] = useState(today);
   const [hindsight, setHindsight] = useState(false);
   const [unit, setUnit] = useState('days');
   const { range, clear, select, gridProps } = useRangeSelection({

@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { confirmationEmail } from '../email.js';
 import { HttpError } from '../middleware/errors.js';
 import { requireUser, SESSION_COOKIE } from '../middleware/requireUser.js';
+import { Device } from '../models/notifications.js';
 import { RECORDS } from '../models/records.js';
 import { Share } from '../models/Share.js';
 import { User } from '../models/User.js';
@@ -184,6 +185,8 @@ export function authRoutes(config) {
     await req.user.setPassword(newPassword);
     req.user.sessionVersion += 1;
     await req.user.save();
+    // Logged-out devices shouldn't keep getting health notifications.
+    await Device.deleteMany({ userId: req.user._id });
     startSession(res, req.user);
     res.status(204).end();
   });
@@ -195,6 +198,7 @@ export function authRoutes(config) {
     await Share.deleteMany({
       $or: [{ ownerId: req.user._id }, { viewerId: req.user._id }],
     });
+    await Device.deleteMany({ userId: req.user._id });
     await Promise.all(
       Object.values(RECORDS).map((Model) => Model.deleteMany({ userId: req.user._id })),
     );

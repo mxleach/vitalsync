@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { handleErrors } from './middleware/errors.js';
 import { requireUser } from './middleware/requireUser.js';
 import { authRoutes } from './routes/auth.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { shareRoutes } from './routes/shares.js';
 import { trackerRoutes } from './routes/tracker.js';
 import { widgetRoutes } from './routes/widget.js';
@@ -32,7 +33,8 @@ export function createApp(config) {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes(config));
-  app.use('/api/tracker', requireUser(config), trackerRoutes());
+  app.use('/api/tracker', requireUser(config), trackerRoutes(config));
+  app.use('/api/notifications', requireUser(config), notificationRoutes(config));
   app.use('/api/shares', shareRoutes(config));
   app.use('/api/widget', widgetRoutes(config));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

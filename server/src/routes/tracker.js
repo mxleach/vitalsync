@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { alertAboutChanges } from '../lib/shareAlerts.js';
 import { saveRecords } from '../lib/saveRecords.js';
 import { HttpError } from '../middleware/errors.js';
 import { RECORDS } from '../models/records.js';
@@ -7,7 +8,7 @@ const HIDDEN = '-_id -userId';
 const isPlainObject = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function trackerRoutes() {
+export function trackerRoutes(config) {
   const router = Router();
 
   router.get('/', async (req, res) => {
@@ -35,11 +36,15 @@ export function trackerRoutes() {
     if (preferences !== undefined && !isPlainObject(preferences))
       throw new HttpError(400, 'preferences should be an object');
 
-    await commit();
+    const changes = await commit();
     if (preferences) {
       req.user.preferences = preferences;
       await req.user.save();
     }
+    // The person saving shouldn't wait on other people's phones.
+    alertAboutChanges({ ownerId: req.user._id, editor: req.user, changes }, config).catch(
+      (error) => console.error('Alerts failed:', error),
+    );
     res.status(204).end();
   });
 

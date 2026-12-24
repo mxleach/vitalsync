@@ -518,6 +518,16 @@ nav b {
   font-size: 14px;
   line-height: 1;
 }
+/* With a mouse, the × waits until it's wanted. Touch screens can't hover, so it stays. */
+@media (hover: hover) {
+  .label-picker .remove {
+    opacity: 0;
+  }
+  .event-label:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
+  }
+}
 .event-picker .label-picker {
   gap: 12px;
   margin-top: 12px;
@@ -1029,6 +1039,34 @@ textarea {
 }
 .caption-editor .choices {
   margin-top: 12px;
+}
+
+/* Notifications */
+.alert-rules ul {
+  margin-top: 8px;
+}
+.alert-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.alert-rule select,
+.alert-rule input {
+  width: auto;
+}
+.alert-rule small {
+  flex-basis: 100%;
+}
+.shared-actions {
+  margin-top: 0;
+}
+.picked-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
 }
 
 /* Settings */

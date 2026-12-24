@@ -4,7 +4,10 @@ import { api } from '@/lib/api';
 import { reducer } from '@/lib/reducer';
 import { withDefaults } from '@/lib/storage';
 import { findChanges } from '@/lib/sync';
+import AlertRules from './AlertRules';
 import Calendar from './Calendar';
+import DeviceNotifications from './DeviceNotifications';
+import ShareBack from './ShareBack';
 
 const REFRESH_MS = 60_000;
 
@@ -20,6 +23,7 @@ function readLog({ name, canEdit, settings, ...records }) {
 export default function SharedLog({ share }) {
   const { notify } = useTracker();
   const [log, setLog] = useState(null);
+  const [showAlerts, setShowAlerts] = useState(false);
   const [error, setError] = useState('');
   const latest = useRef(null);
   const savesInFlight = useRef(0);
@@ -80,6 +84,22 @@ export default function SharedLog({ share }) {
             ? `This is ${log.name}’s log. Anything you add or change shows your name.`
             : `This is ${log.name}’s log. You can look, but not change anything.`)}
       </p>
+      <div className="actions shared-actions">
+        <button
+          className="text-button"
+          aria-expanded={showAlerts}
+          onClick={() => setShowAlerts(!showAlerts)}
+        >
+          {showAlerts ? 'Hide notifications' : 'Choose notifications'}
+        </button>
+        <ShareBack share={share} />
+      </div>
+      {showAlerts && (
+        <section className="inset">
+          <DeviceNotifications />
+          <AlertRules share={share} />
+        </section>
+      )}
       <SharedTracker state={log.state} dispatch={dispatch} canEdit={log.canEdit}>
         <Calendar />
       </SharedTracker>

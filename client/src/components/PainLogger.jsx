@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDayEvents } from '@/hooks/useDayEvents';
 import { useMemory } from '@/hooks/useMemory';
 import { useTracker } from '@/hooks/useTracker';
+import { api } from '@/lib/api';
 import { NO_LABEL_COLOR } from '@/lib/color';
 import { nextGreeting } from '@/lib/greetings';
 import { dateTimeInputValue, dayKey } from '@/lib/time';
@@ -13,6 +14,7 @@ import LabelPicker from './LabelPicker';
 import LevelGuide from './LevelGuide';
 import MemoryFields from './MemoryFields';
 import PainGauge from './PainGauge';
+import TellPeople from './TellPeople';
 
 export default function PainLogger({ initialLabelId, onNavigate }) {
   const { user } = useAuth();
@@ -25,14 +27,15 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
   const [when, setWhen] = useState(''); // empty means now
   const day = when.slice(0, 10) || dayKey(now);
   const memory = useMemory(day);
-  const dayEvents = useDayEvents(day);
+  const dayEvents = useDayEvents([{ start: day, end: day }]);
   const [pickedEvents, setPickedEvents] = useState(null);
+  const [peopleToTell, setPeopleToTell] = useState([]);
   const [editingLabels, setEditingLabels] = useState(false);
 
   const label = labels.find((l) => l.id === labelId) ?? labels[0];
   const color = label?.color ?? NO_LABEL_COLOR;
 
-  function add(fields, message, nextView) {
+  function add(fields, { message, summary, nextView }) {
     const at = when ? Math.min(new Date(when).getTime(), Date.now()) : Date.now();
     dispatch({
       type: 'painAdded',
@@ -46,17 +49,34 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
     });
     if (pickedEvents) dayEvents.save(pickedEvents);
     notify(message);
+    for (const id of peopleToTell)
+      api
+        .tellPerson(id, summary)
+        .catch((problem) =>
+          notify(`Saved, but the message didn’t send. ${problem.message}`),
+        );
     onNavigate(nextView, day);
   }
 
+  const name = label?.name ?? 'Pain';
   const save = (nextView) =>
     add(
       { level, labelId: label?.id ?? null },
-      `${label?.name ?? 'Pain'} logged at ${level}`,
-      nextView,
+      {
+        message: `${name} logged at ${level}`,
+        summary: `${name} at ${level} out of 10.`,
+        nextView,
+      },
     );
   const saveNoPain = () =>
-    add({ level: 0, labelId: null }, 'No pain logged. Glad to hear it.', 'calendar');
+    add(
+      { level: 0, labelId: null },
+      {
+        message: 'No pain logged. Glad to hear it.',
+        summary: memory.isPast ? 'No pain that day.' : 'No pain today.',
+        nextView: 'calendar',
+      },
+    );
 
   return (
     <div className="logger">
@@ -125,6 +145,7 @@ export default function PainLogger({ initialLabelId, onNavigate }) {
           locked={dayEvents.locked}
           onChange={setPickedEvents}
         />
+        <TellPeople value={peopleToTell} onChange={setPeopleToTell} />
         <div className="actions">
           <button className="button primary" onClick={() => save('calendar')}>
             Save

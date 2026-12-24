@@ -33,3 +33,33 @@ export function daysInMonths(startMonth, endMonth, today) {
   const lastDay = dayKey(new Date(year, month, 0));
   return { start: `${startMonth}-01`, end: lastDay < today ? lastDay : today };
 }
+
+export function daysBetween(start, end) {
+  const days = [];
+  for (let day = start; day <= end; day = dayKey(noon(day) + DAY_MS)) days.push(day);
+  return days;
+}
+
+// Groups sorted days into unbroken stretches: [{ start, end }].
+export function groupDays(days) {
+  const runs = [];
+  for (const day of days) {
+    const last = runs.at(-1);
+    if (last && countDays(last.end, day) === 2) last.end = day;
+    else runs.push({ start: day, end: day });
+  }
+  return runs;
+}
+
+// Every 'YYYY-MM' from one to another.
+export function monthsBetween(start, end) {
+  const months = [];
+  let [year, month] = start.split('-').map(Number);
+  for (let key = start; key <= end;) {
+    months.push(key);
+    month += 1;
+    if (month > 12) [year, month] = [year + 1, 1];
+    key = `${year}-${String(month).padStart(2, '0')}`;
+  }
+  return months;
+}

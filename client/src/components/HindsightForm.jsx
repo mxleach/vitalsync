@@ -10,14 +10,16 @@ import PeriodForm from './PeriodForm';
 
 const STARTING_LEVEL = 5;
 
-// One day becomes an ordinary entry with a time. Several become a period.
-export default function HindsightForm({ start, end, onClose }) {
+// Fills in the picked days. `runs` groups them into unbroken stretches. One day becomes an
+// ordinary entry with a time, and otherwise each stretch becomes a period.
+export default function HindsightForm({ runs, onClose }) {
   const { dispatch, now, notify } = useTracker();
   const { activeLabels } = useLabels();
   const blank = { labelId: activeLabels[0]?.id ?? null, note: '' };
-  const rangeEvents = useDayEvents(start, end);
+  const events = useDayEvents(runs);
   const [pickedEvents, setPickedEvents] = useState(null);
-  const dayCount = countDays(start, end);
+  const dayCount = runs.reduce((sum, run) => sum + countDays(run.start, run.end), 0);
+  const [{ start }] = runs;
 
   function addEntry(entry) {
     dispatch({ type: 'painAdded', entry: { ...entry, id: crypto.randomUUID() } });
@@ -25,12 +27,13 @@ export default function HindsightForm({ start, end, onClose }) {
     onClose();
   }
 
-  function addPeriod(period) {
-    dispatch({
-      type: 'periodAdded',
-      period: { ...period, id: crypto.randomUUID(), start, end },
-    });
-    if (pickedEvents) rangeEvents.save(pickedEvents);
+  function addPeriods(period) {
+    for (const run of runs)
+      dispatch({
+        type: 'periodAdded',
+        period: { ...period, ...run, id: crypto.randomUUID() },
+      });
+    if (pickedEvents) events.save(pickedEvents);
     notify(`${dayCount} days filled in`);
     onClose();
   }
@@ -38,8 +41,8 @@ export default function HindsightForm({ start, end, onClose }) {
   return (
     <section>
       <h2>
-        {formatDays(start, end)}
-        {dayCount > 1 && `, ${dayCount} days`}
+        {runs.map((run) => formatDays(run.start, run.end)).join(', ')}
+        {dayCount > 1 && ` (${dayCount} days)`}
       </h2>
       {dayCount === 1 ? (
         <PainForm
@@ -57,12 +60,12 @@ export default function HindsightForm({ start, end, onClose }) {
           period={{ ...blank, low: STARTING_LEVEL, high: STARTING_LEVEL }}
           footer={
             <EventToggle
-              value={pickedEvents ?? rangeEvents.names}
-              locked={rangeEvents.locked}
+              value={pickedEvents ?? events.names}
+              locked={events.locked}
               onChange={setPickedEvents}
             />
           }
-          onSubmit={addPeriod}
+          onSubmit={addPeriods}
           onCancel={onClose}
         />
       )}

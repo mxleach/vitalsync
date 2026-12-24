@@ -19,6 +19,15 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     sessionVersion: { type: Number, default: 0 },
     widgetTokenHash: { type: String, index: true, sparse: true },
+    // Needed to know when 8:00 is for them. The app fills in the real one.
+    timeZone: { type: String, default: 'America/New_York' },
+    // What they hear about their own log. Nothing arrives until a device is turned on.
+    notifications: {
+      medicines: { type: Boolean, default: true },
+      checkIns: { type: Boolean, default: true },
+      helpers: { type: Boolean, default: true },
+      hideDetails: { type: Boolean, default: false },
+    },
     // Settings, snoozed reminders and check-in status, stored as the client sends them.
     preferences: { type: mongoose.Schema.Types.Mixed, default: null },
   },

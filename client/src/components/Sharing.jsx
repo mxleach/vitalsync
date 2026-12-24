@@ -3,6 +3,7 @@ import { useShares } from '@/hooks/useShares';
 import { useTracker } from '@/hooks/useTracker';
 import { api } from '@/lib/api';
 import CopyField from './CopyField';
+import ShareBack from './ShareBack';
 
 const PERMISSIONS = [
   { id: 'medicines', name: 'See medicines' },
@@ -120,6 +121,7 @@ export default function Sharing({ onOpen }) {
                   <button className="text-button" onClick={() => onOpen(share.id)}>
                     Open
                   </button>
+                  <ShareBack share={share} />
                   <button className="text-button" onClick={() => remove(share)}>
                     Leave
                   </button>

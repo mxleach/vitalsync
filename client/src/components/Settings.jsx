@@ -11,6 +11,7 @@ import {
 } from './ChoiceWithCustom';
 import LabelCheckIns from './LabelCheckIns';
 import LabelEditor from './LabelEditor';
+import Notifications from './Notifications';
 import Sharing from './Sharing';
 import WidgetSetup from './WidgetSetup';
 
@@ -81,6 +82,14 @@ export default function Settings({ onSignUp, onLogIn, onOpenShare }) {
           <Sharing onOpen={onOpenShare} />
         </Group>
       )}
+      {user && (
+        <Group
+          title="Notifications"
+          hint="Reminders, and news from people who share with you"
+        >
+          <Notifications />
+        </Group>
+      )}
       <Group title="Labels" hint="The things you keep track of">
         <LabelEditor />
       </Group>
@@ -115,8 +124,8 @@ export default function Settings({ onSignUp, onLogIn, onOpenShare }) {
       </Group>
       <Group title="Check-ins" hint="When the app asks how you’re doing">
         <p className="muted">
-          Logging something yourself counts as an answer. These show while the app is
-          open.
+          Logging something yourself counts as an answer. They show in the app, and as
+          notifications if you turn those on.
         </p>
         <LabelCheckIns />
         <h3>After medicine</h3>

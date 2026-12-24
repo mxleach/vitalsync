@@ -36,7 +36,15 @@ function describeDay(today, yesterday, settings) {
 export default function DayDetails({ day, only }) {
   const { state, dispatch, now, notify, isReadOnly } = useTracker();
   const { activeLabels } = useLabels();
-  const [adding, setAdding] = useState(null);
+  // Tapping an empty day that's over goes straight to filling it in.
+  const [adding, setAdding] = useState(() => {
+    const { levels } = summarizeDay(state, day);
+    const isBlank =
+      levels.length === 0 &&
+      eventsCovering(state.events, day).length === 0 &&
+      !state.doses.some((d) => dayKey(d.takenAt) === day);
+    return isBlank && !isReadOnly && day < dayKey(now) ? 'pain' : null;
+  });
   const summary = summarizeDay(state, day, only);
   const { entries, recalled } = summary;
   const comparison = describeDay(

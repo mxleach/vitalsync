@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useRangeSelection } from '@/hooks/useRangeSelection';
+import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { useTracker } from '@/hooks/useTracker';
-import { daysInMonths } from '@/lib/periods';
+import { daysBetween, daysInMonths, groupDays, monthsBetween } from '@/lib/periods';
 import { dayKey, timestampFor } from '@/lib/time';
 import DayDetails from './DayDetails';
 import HindsightForm from './HindsightForm';
@@ -20,13 +20,20 @@ export default function Calendar({ startDay }) {
   );
   const [hindsight, setHindsight] = useState(false);
   const [unit, setUnit] = useState('days');
-  const { range, clear, select, gridProps } = useRangeSelection({
+  const { selected, clear, add, gridProps } = useMultiSelect({
     max: unit === 'days' ? today : thisMonth,
+    between: unit === 'days' ? daysBetween : monthsBetween,
   });
+  const isSelected = (key) => selected.includes(key);
 
   const byMonths = hindsight && unit === 'months';
   const monthKey = dayKey(month).slice(0, 7);
-  const days = range && (byMonths ? daysInMonths(range.start, range.end, today) : range);
+  const pickedDays = byMonths
+    ? selected.flatMap((key) => {
+        const { start, end } = daysInMonths(key, key, today);
+        return daysBetween(start, end);
+      })
+    : selected;
   // Only what's in this month, so the key never lists things that aren't on screen.
   const inMonth = {
     pain: state.painEntries.filter((e) => dayKey(e.at).startsWith(monthKey)),
@@ -61,7 +68,7 @@ export default function Calendar({ startDay }) {
 
   function selectWholeMonth() {
     const whole = daysInMonths(monthKey, monthKey, today);
-    select(whole.start, whole.end);
+    add(daysBetween(whole.start, whole.end));
   }
 
   function toggleHindsight() {
@@ -116,22 +123,38 @@ export default function Calendar({ startDay }) {
         {byMonths ? (
           <YearGrid
             year={month.getFullYear()}
-            picked={range}
+            isPicked={isSelected}
             lastMonth={thisMonth}
             gridProps={gridProps}
           />
         ) : hindsight ? (
-          <MonthGrid month={month} selecting picked={range} gridProps={gridProps} />
+          <MonthGrid
+            month={month}
+            selecting
+            isPicked={isSelected}
+            gridProps={gridProps}
+          />
         ) : (
           <MonthGrid
             month={month}
             only={shownLabel}
-            picked={{ start: selectedDay, end: selectedDay }}
+            isPicked={(day) => day === selectedDay}
             onSelect={setSelectedDay}
           />
         )}
         {hindsight ? (
-          <p className="muted">Drag across {unit}, or tap the first and last.</p>
+          <div className="picked-summary">
+            <p className="muted" role="status">
+              {selected.length === 0
+                ? `Tap the ${unit} you want, or drag across several.`
+                : `${selected.length} ${selected.length === 1 ? unit.slice(0, -1) : unit} picked. Tap one again to drop it.`}
+            </p>
+            {selected.length > 0 && (
+              <button className="text-button" onClick={clear}>
+                Clear
+              </button>
+            )}
+          </div>
         ) : (
           <CalendarKey
             labels={usedLabels}
@@ -159,13 +182,8 @@ export default function Calendar({ startDay }) {
         )}
       </section>
       {!hindsight && <DayDetails key={selectedDay} day={selectedDay} only={shownLabel} />}
-      {hindsight && days && (
-        <HindsightForm
-          key={`${days.start}-${days.end}`}
-          start={days.start}
-          end={days.end}
-          onClose={clear}
-        />
+      {hindsight && pickedDays.length > 0 && (
+        <HindsightForm runs={groupDays(pickedDays)} onClose={clear} />
       )}
     </div>
   );

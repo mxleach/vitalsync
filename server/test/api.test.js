@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import mongoose from 'mongoose';
+import { sendReminders } from '../src/lib/reminders.js';
 import { createApp } from '../src/app.js';
 
 const MONGODB_URI =
   process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017/vitalsync-test';
 const sentEmails = [];
+const pushes = [];
 const config = {
+  sendPush: async (device, payload) =>
+    pushes.push({ device: device.endpoint.split('/').pop(), ...JSON.parse(payload) }),
   appUrl: 'https://vitalsync.test',
   emailsPerHour: 1000,
   sendEmail: async (email) => sentEmails.push(email),
@@ -35,6 +39,7 @@ before(async () => {
 
 beforeEach(async () => {
   sentEmails.length = 0;
+  pushes.length = 0;
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((Model) => Model.syncIndexes()));
 });
@@ -432,4 +437,191 @@ test('special events save, and are shared only along with notes', async () => {
     upserts: { events: [{ ...event, id: 'v2', name: 'Surgery' }] },
   });
   assert.equal((await read())[1].addedBy.name, 'Landy');
+});
+
+const turnOn = (request, name) =>
+  request('PUT', '/notifications/device', {
+    endpoint: `https://web.push.apple.com/${name}`,
+    keys: { p256dh: 'key', auth: 'secret' },
+  });
+const bodies = () => pushes.map((p) => `${p.device}: ${p.body}`);
+// Alerts go out after the response, so give them a moment.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+const logPain = async (request, id, level, extra) => {
+  await request('PATCH', '/tracker', {
+    upserts: { painEntries: [{ id, at: Date.now(), level, labelId: 'back', ...extra }] },
+  });
+  await settle();
+};
+
+async function sharedPair(permissions) {
+  const max = await signUp();
+  const landy = await signUp('landy@example.com', 'Landy');
+  await max('PATCH', '/tracker', {
+    upserts: { labels: [{ id: 'back', name: 'Back pain', color: '#3f6fd8' }] },
+  });
+  const { id } = await shareLog(max, landy, permissions);
+  await turnOn(max, 'max');
+  await turnOn(landy, 'landy');
+  const setRules = (rules, more) =>
+    landy('PUT', `/shares/${id}/rules`, { rules, ...more });
+  return { max, landy, id, setRules };
+}
+
+test('a viewer hears nothing until they choose, then only what they chose', async () => {
+  const { max, landy, setRules } = await sharedPair({});
+  await logPain(max, 'a', 10);
+  assert.deepEqual(bodies(), []);
+
+  assert.equal((await setRules([{ kind: 'painAtLeast', level: 8 }])).status, 204);
+  await logPain(max, 'b', 7.5);
+  await logPain(max, 'c', 8);
+  await logPain(max, 'c', 8, { note: 'edited' });
+  await logPain(max, 'd', 9, { fromMemory: true });
+  await logPain(max, 'e', 9, { at: Date.now() - 3 * 86_400_000 });
+  assert.deepEqual(bodies(), ['landy: Back pain at 8 out of 10.']);
+
+  await setRules([{ kind: 'painAtLeast', level: 5, labelId: 'headache' }]);
+  await logPain(max, 'f', 10);
+  assert.equal(pushes.length, 1, 'other labels stay quiet');
+
+  await landy('PATCH', '/notifications', { hideDetails: true });
+  await setRules([{ kind: 'painAtMost', level: 2 }]);
+  await logPain(max, 'g', 1);
+  assert.equal(pushes[1].body, 'Something new. Open the app to see it.');
+  assert.equal(pushes[1].title, 'VitalSync');
+});
+
+test('notifications never reveal what isn’t shared', async () => {
+  const { max, setRules, id } = await sharedPair({ medicines: false, notes: false });
+  await setRules([{ kind: 'event' }, { kind: 'medicineTaken' }]);
+  const save = async (n) => {
+    const day = new Date().toISOString().slice(0, 10);
+    await max('PATCH', '/tracker', {
+      upserts: {
+        events: [{ id: `v${n}`, name: 'ER trip', start: day, end: '2099-01-01' }],
+        doses: [{ ...dose, id: `d${n}`, dosage: '200 mg', takenAt: Date.now() }],
+      },
+    });
+    await settle();
+  };
+  await save(1);
+  assert.deepEqual(bodies(), []);
+  await max('PATCH', `/shares/${id}`, { medicines: true, notes: true });
+  await save(2);
+  assert.deepEqual(bodies().sort(), [
+    'landy: Special event: ER trip.',
+    'landy: Took Magnesium 200 mg',
+  ]);
+});
+
+test('medicine reminders go only to the owner, once, on their own clock', async () => {
+  const { max, setRules } = await sharedPair({});
+  await max('PATCH', '/notifications', { timeZone: 'America/Los_Angeles' });
+  const medicine = {
+    id: 'm1',
+    name: 'Vitamin D',
+    dosage: '1000 IU',
+    kind: 'scheduled',
+    times: ['08:00'],
+    days: [0, 1, 2, 3, 4, 5, 6],
+    createdAt: 1,
+  };
+  await max('PATCH', '/tracker', { upserts: { medicines: [medicine] } });
+  await setRules([
+    { kind: 'medicineMissed', hours: 2 },
+    { kind: 'nothingLogged', time: '20:00' },
+  ]);
+  const at = (time) => sendReminders(config, Date.parse(`2026-06-01T${time}:00-07:00`));
+
+  await at('07:59');
+  assert.deepEqual(bodies(), []);
+  await at('08:01');
+  await at('08:02');
+  assert.deepEqual(bodies(), ['max: Vitamin D 1000 IU']);
+  await at('10:01');
+  assert.equal(
+    bodies()[1],
+    'landy: Vitamin D was due at 8:00 AM and isn’t marked as taken.',
+  );
+  await at('20:00');
+  assert.equal(bodies()[2], 'landy: Hasn’t logged a pain level today.');
+  await at('20:05');
+  assert.equal(pushes.length, 3);
+
+  // Logged doses stay quiet the next day.
+  await max('PATCH', '/tracker', {
+    upserts: {
+      doses: [{ ...dose, id: 'x', medicineId: 'm1', slot: '2026-06-02|08:00' }],
+    },
+  });
+  await sendReminders(config, Date.parse('2026-06-02T08:01:00-07:00'));
+  await sendReminders(config, Date.parse('2026-06-02T10:01:00-07:00'));
+  assert.equal(pushes.length, 3);
+});
+
+test('check-ins remind until they’re answered', async () => {
+  const { max } = await sharedPair({});
+  const checkIn = { enabled: true, mode: 'times', times: ['09:00'], days: [1], since: 1 };
+  await max('PATCH', '/tracker', {
+    upserts: { labels: [{ id: 'back', name: 'Back pain', color: '#3f6fd8', checkIn }] },
+  });
+  await sendReminders(config, Date.parse('2026-06-01T09:01:00-04:00'));
+  await sendReminders(config, Date.parse('2026-06-02T09:01:00-04:00'));
+  assert.deepEqual(bodies(), ['max: How’s the back pain?']);
+});
+
+test('the owner can tell someone directly, unless they turned that off', async () => {
+  const { max, landy, id, setRules } = await sharedPair({});
+  const tell = () => max('POST', `/shares/${id}/tell`, { text: 'Back pain at 6' });
+  assert.equal((await max('GET', '/shares')).body.sharedByMe[0].canReach, true);
+  assert.equal((await tell()).status, 204);
+  assert.equal(pushes[0].title, 'Max wanted you to know');
+  assert.equal((await landy('POST', `/shares/${id}/tell`, { text: 'x' })).status, 409);
+  await setRules([], { allowsMessages: false });
+  assert.equal((await tell()).status, 409);
+  assert.equal((await max('PUT', `/shares/${id}/rules`, { rules: [] })).status, 404);
+  assert.equal((await setRules([{ kind: 'everything' }])).status, 400);
+});
+
+test('someone can share back, and the owner hears when a helper edits', async () => {
+  const { max, landy, id } = await sharedPair({ edit: true });
+  await landy('POST', `/shares/${id}/back`);
+  await landy('POST', `/shares/${id}/back`);
+  const { sharedWithMe } = (await max('GET', '/shares')).body;
+  assert.deepEqual(
+    sharedWithMe.map((s) => [s.name, s.rules]),
+    [['Landy', []]],
+  );
+  await landy('PATCH', `/shares/${id}/log`, { upserts: { painEntries: [entry] } });
+  await settle();
+  assert.deepEqual(bodies(), ['max: Landy added to your log.']);
+});
+
+test('only real push services are accepted, and logging in moves the device', async () => {
+  const max = await signUp();
+  const register = (request, endpoint) =>
+    request('PUT', '/notifications/device', {
+      endpoint,
+      keys: { p256dh: 'k', auth: 'a' },
+    });
+  for (const bad of [
+    'https://evil.example/x',
+    'http://web.push.apple.com/x',
+    'https://web.push.apple.com:8443/x',
+    'https://web.push.apple.com.evil.example/x',
+    'http://127.0.0.1/',
+  ])
+    assert.equal((await register(max, bad)).status, 400, bad);
+
+  await turnOn(max, 'phone');
+  const landy = await signUp('landy@example.com', 'Landy');
+  await turnOn(landy, 'phone');
+  assert.equal((await max('POST', '/notifications/test')).status, 502);
+  assert.equal((await landy('POST', '/notifications/test')).status, 204);
+  await landy('POST', '/auth/password', {
+    currentPassword: 'correct horse',
+    newPassword: 'another long one',
+  });
+  assert.equal((await landy('POST', '/notifications/test')).status, 502);
 });

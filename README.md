@@ -7,6 +7,7 @@ A pain and medicine tracker for people with chronic conditions. Log how bad it i
 - Log pain on a dial or bar that runs from green to red, or in shades of the label's own color
 - Medicine reminders, as-needed doses, and check-ins on how you felt after
 - Check-ins on a schedule for each thing you're tracking
+- Notifications for reminders, and for people you share with, who pick exactly what they hear about
 - Special events with your own labels, like a flare-up or surgery, starred on the calendar
 - A shaded calendar, with Hindsight for filling in past days or months from memory
 - Sharing, so family or friends can look in or help log, with their own login
@@ -40,6 +41,9 @@ Changes show right away and save in the background. `client/src/lib/sync.js` com
 | `PATCH`, `DELETE /api/shares/:id`                         | Change what's shown, stop sharing                                    |
 | `PATCH /api/shares/:id/log`                               | Add or change entries, with edit access                              |
 | `GET /api/shares/:id/log`                                 | Read a log someone shared                                            |
+| `PUT /api/shares/:id/rules`                               | Choose what to be notified about                                     |
+| `POST /api/shares/:id/tell`, `/back`                      | Notify someone directly, share your own log back                     |
+| `/api/notifications`                                      | Devices, reminder choices, test                                      |
 | `POST`, `DELETE /api/widget/token`                        | Make or revoke the widget key                                        |
 | `GET /api/widget/summary`                                 | Read-only summary for the widget                                     |
 
@@ -70,6 +74,16 @@ npm run dev            # http://localhost:5173
 3. **Render.** At render.com choose New > Blueprint and pick the repo. It reads `render.yaml` and asks for `MONGODB_URI` and `RESEND_API_KEY`. Every push to `main` deploys again.
 
 Render's free server sleeps after 15 minutes without visitors and takes about a minute to wake. Atlas pauses a free database after 30 days with no connections. Atlas doesn't include regular automatic backups on that plan.
+
+## Notifications
+
+They work without any keys to set up. The server makes its own on first use and keeps them in the database.
+
+- **On an iPhone**, add the site to the Home Screen and open it from there. Then go to Settings > Notifications.
+- **Reminders need the server awake.** Render's free server sleeps after 15 minutes, and a sleeping server can't send an 8 AM reminder. At cron-job.org, make a free job that opens `https://your-app.onrender.com/api/health` every 10 minutes. One service running all month fits in Render's 750 free hours, but two don't.
+- Alerts that come from someone logging something work either way, because logging wakes the server.
+
+People you share with get nothing until they choose it. Their rules live in `server/src/lib/shareAlerts.js` (things that just happened) and `server/src/lib/reminders.js` (things that go by the clock). Neither ever mentions something the owner isn't sharing.
 
 ## Confirmation emails
 
@@ -104,7 +118,6 @@ The first set borrows its approach from the Defense and Veterans Pain Rating Sca
 
 ## Not built yet
 
-- Alerts when the app is closed (needs web push)
 - Password reset by email
 - Logging in plain language, and spotting patterns
 - Reports for a doctor

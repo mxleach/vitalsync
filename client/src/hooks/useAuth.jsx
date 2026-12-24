@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api, LOCAL_ONLY } from '@/lib/api';
+import { turnOffPush } from '@/lib/push';
 import { clearCache, loadLastUser, saveLastUser } from '@/lib/storage';
 
 const AuthContext = createContext(null);
@@ -48,6 +49,8 @@ export function AuthProvider({ children }) {
   }
 
   async function logOut() {
+    // Otherwise the next person on this device would keep getting their notifications.
+    await turnOffPush().catch(() => {});
     await api.logOut();
     clearCache(user.id);
     changeUser(null);

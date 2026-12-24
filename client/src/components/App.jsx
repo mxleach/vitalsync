@@ -7,6 +7,7 @@ import { LOCAL_ONLY } from '@/lib/api';
 import { dueCheckIns } from '@/lib/checkIns';
 import { remindersForDay } from '@/lib/schedule';
 import { dayKey } from '@/lib/time';
+import { refreshDevice } from '@/lib/push';
 import AuthPage from './AuthPage';
 import Calendar from './Calendar';
 import CheckInPrompt from './CheckInPrompt';
@@ -26,17 +27,19 @@ const VIEWS = {
 };
 
 // Lets the widget open straight to a screen: /?view=medicines or /?label=kidney
-function readLink() {
-  const params = new URLSearchParams(window.location.search);
+function readLink(search = window.location.search) {
+  const params = new URLSearchParams(search);
   return {
     view: params.get('view'),
     labelId: params.get('label'),
     invite: params.get('invite'),
+    shareId: params.get('share'),
   };
 }
 
 function startingView(link) {
   if (link.invite) return 'invite';
+  if (link.shareId) return 'calendar';
   return Object.hasOwn(VIEWS, link.view) ? link.view : 'log';
 }
 
@@ -47,7 +50,7 @@ function Shell({ link, onInviteDone }) {
   useTheme(state.settings.theme);
   const [view, setView] = useState(startingView(link));
   const [calendarDay, setCalendarDay] = useState(null);
-  const [shareId, setShareId] = useState(null);
+  const [shareId, setShareId] = useState(link.shareId ?? null);
   const openShare = sharedWithMe.find((s) => s.id === shareId);
   const dueCount = remindersForDay(state, dayKey(now), now).filter(
     (r) => r.status === 'due',
@@ -64,6 +67,12 @@ function Shell({ link, onInviteDone }) {
     setShareId(id);
     navigate('calendar');
   }
+
+  const userId = user?.id;
+  useEffect(() => {
+    // Notifications are extra. The app works the same if this fails.
+    if (userId) refreshDevice().catch(() => {});
+  }, [userId]);
 
   // Someone who only has an account to look in on another person shouldn't land on Log.
   const hasOwnEntries =
@@ -178,7 +187,20 @@ function Shell({ link, onInviteDone }) {
 
 function Tracker() {
   const { user } = useAuth();
-  const [link, setLink] = useState(readLink);
+  const [link, setLink] = useState(() => readLink());
+
+  // A tapped notification opens its page here if the app is already running.
+  const [linkCount, setLinkCount] = useState(0);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    function follow({ data }) {
+      if (data?.type !== 'open') return;
+      setLink(readLink(new URL(data.url, window.location.origin).search));
+      setLinkCount((count) => count + 1);
+    }
+    navigator.serviceWorker.addEventListener('message', follow);
+    return () => navigator.serviceWorker.removeEventListener('message', follow);
+  }, []);
 
   // Clean the address so a refresh doesn't reopen the same link. An invite stays until
   // it's used, in case the page reloads halfway through signing up.
@@ -190,7 +212,7 @@ function Tracker() {
   return (
     <TrackerProvider key={user?.id ?? 'guest'} user={user}>
       <SharesProvider>
-        <Shell link={link} onInviteDone={() => setLink({})} />
+        <Shell key={linkCount} link={link} onInviteDone={() => setLink({})} />
       </SharesProvider>
     </TrackerProvider>
   );

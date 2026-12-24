@@ -21,7 +21,7 @@ export default function PainForm({ entry, onSubmit, onCancel, onDelete }) {
     at: dateTimeInputValue(entry.at),
   });
   const day = form.at.slice(0, 10) || dayKey(now);
-  const dayEvents = useDayEvents(day);
+  const dayEvents = useDayEvents([{ start: day, end: day }]);
   const [pickedEvents, setPickedEvents] = useState(null);
   const memory = useMemory(day, entry);
   const change = (changes) => setForm((current) => ({ ...current, ...changes }));

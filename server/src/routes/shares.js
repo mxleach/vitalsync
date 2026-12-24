@@ -2,15 +2,20 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
+import { alertAboutChanges } from '../lib/shareAlerts.js';
+import { sendToUser } from '../lib/push.js';
 import { saveRecords } from '../lib/saveRecords.js';
 import { HttpError } from '../middleware/errors.js';
 import { requireUser } from '../middleware/requireUser.js';
+import { Device } from '../models/notifications.js';
 import { RECORDS } from '../models/records.js';
 import { Share } from '../models/Share.js';
 import { User } from '../models/User.js';
 
 const INVITE_DAYS = 7;
 const MAX_SHARES = 20;
+const MAX_RULES = 20;
+const MAX_MESSAGE = 200;
 const HIDDEN = '-_id -userId';
 const EDITABLE = ['painEntries', 'periods', 'doses', 'events'];
 const NOTES = ' -note -helped -worsened';
@@ -67,6 +72,18 @@ export function shareRoutes(config) {
         .populate('viewerId', 'name'),
       Share.find({ viewerId: me }).sort('_id').populate('ownerId', 'name'),
     ]);
+    const [reachable, theirLabels] = await Promise.all([
+      Device.distinct('userId', { userId: { $in: mine.map((s) => s.viewerId?._id) } }),
+      RECORDS.labels
+        .find({
+          userId: { $in: theirs.map((s) => s.ownerId?._id) },
+          archived: { $ne: true },
+        })
+        .select('id name userId')
+        .lean(),
+    ]);
+    const canReach = (share) =>
+      share.allowsMessages && reachable.some((id) => id.equals(share.viewerId?._id));
     res.json({
       sharedByMe: mine.map((s) => ({
         id: s.id,
@@ -74,8 +91,21 @@ export function shareRoutes(config) {
         medicines: s.medicines,
         notes: s.notes,
         edit: s.edit,
+        personId: s.viewerId?.id,
+        canReach: canReach(s),
       })),
-      sharedWithMe: theirs.map((s) => ({ id: s.id, name: nameOf(s.ownerId) })),
+      sharedWithMe: theirs.map((s) => ({
+        id: s.id,
+        name: nameOf(s.ownerId),
+        personId: s.ownerId?.id,
+        medicines: s.medicines,
+        notes: s.notes,
+        rules: s.rules,
+        allowsMessages: s.allowsMessages,
+        labels: theirLabels
+          .filter((l) => l.userId.equals(s.ownerId?._id))
+          .map(({ id, name }) => ({ id, name })),
+      })),
     });
   });
 
@@ -114,7 +144,14 @@ export function shareRoutes(config) {
     );
     if (!claimed)
       throw new HttpError(404, 'That invite was already used. Ask for a new one.');
-    await Share.deleteMany({ ownerId, viewerId: req.user._id, _id: { $ne: share._id } });
+    // A second invite replaces the first, but keeps the notifications they picked.
+    const others = { ownerId, viewerId: req.user._id, _id: { $ne: share._id } };
+    const previous = await Share.findOne(others);
+    if (previous) {
+      const { rules, allowsMessages } = previous;
+      await Share.updateOne({ _id: share._id }, { $set: { rules, allowsMessages } });
+    }
+    await Share.deleteMany(others);
     res.json({ id: share.id });
   });
 
@@ -134,6 +171,70 @@ export function shareRoutes(config) {
       _id: req.params.id,
       $or: [{ ownerId: me }, { viewerId: me }],
     });
+    res.status(204).end();
+  });
+
+  // Only the person receiving them decides what they're notified about.
+  router.put('/:id/rules', signedIn, async (req, res) => {
+    const { rules, allowsMessages } = req.body ?? {};
+    if (!Array.isArray(rules) || rules.length > MAX_RULES)
+      throw new HttpError(
+        400,
+        `You can have up to ${MAX_RULES} notifications per person`,
+      );
+    const share = await Share.findOne({ _id: req.params.id, viewerId: req.user._id });
+    if (!share) throw new HttpError(404, 'Not found');
+    share.rules = rules;
+    if (typeof allowsMessages === 'boolean') share.allowsMessages = allowsMessages;
+    await share.save();
+    res.status(204).end();
+  });
+
+  // The owner choosing to let someone know about something.
+  router.post(
+    '/:id/tell',
+    signedIn,
+    rateLimit({
+      windowMs: 60 * 60_000,
+      limit: 30,
+      message: { error: 'That’s a lot of messages. Try again in an hour.' },
+    }),
+    async (req, res) => {
+      const { text } = req.body ?? {};
+      if (typeof text !== 'string' || !text.trim() || text.length > MAX_MESSAGE)
+        throw new HttpError(400, 'Write a short message');
+      const share = await Share.findOne({
+        _id: req.params.id,
+        ownerId: req.user._id,
+        viewerId: { $exists: true },
+        allowsMessages: true,
+      }).populate('viewerId');
+      const sent =
+        share &&
+        (await sendToUser(
+          share.viewerId,
+          {
+            title: `${nameOf(req.user)} wanted you to know`,
+            body: text.trim(),
+            url: `/?share=${share.id}`,
+          },
+          config,
+        ));
+      if (!sent) throw new HttpError(409, 'They don’t have notifications on right now');
+      res.status(204).end();
+    },
+  );
+
+  // Shares my log with someone who already shares theirs with me, no link needed.
+  router.post('/:id/back', signedIn, async (req, res) => {
+    const me = req.user._id;
+    const theirs = await Share.findOne({ _id: req.params.id, viewerId: me });
+    if (!theirs) throw new HttpError(404, 'Not found');
+    await Share.findOneAndUpdate(
+      { ownerId: me, viewerId: theirs.ownerId },
+      { $setOnInsert: { medicines: true, notes: false, edit: false } },
+      { upsert: true },
+    );
     res.status(204).end();
   });
 
@@ -179,7 +280,12 @@ export function shareRoutes(config) {
       collections: EDITABLE,
       changes: req.body,
     });
-    await commit();
+    const changes = await commit();
+    // The person saving shouldn't wait on other people's phones.
+    alertAboutChanges(
+      { ownerId: share.ownerId, editor: req.user, changes },
+      config,
+    ).catch((error) => console.error('Alerts failed:', error));
     res.status(204).end();
   });
 

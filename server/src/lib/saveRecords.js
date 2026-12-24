@@ -26,12 +26,14 @@ async function planSave(name, { upserts, deletes }, who) {
   const saved = ids.length ? await Model.find({ userId, id: { $in: ids } }).lean() : [];
   const existing = new Map(saved.map((record) => [record.id, record]));
 
+  const changes = [];
   const writes = await Promise.all(
     items.map(async (item) => {
       const credits = creditsFor(existing.get(String(item?.id)), who);
       const doc = new Model({ ...item, ...credits, userId });
       await doc.validate();
       const { _id, ...record } = doc.toObject();
+      changes.push({ collection: name, before: existing.get(record.id), after: record });
       return {
         replaceOne: {
           filter: { userId, id: record.id },
@@ -41,10 +43,10 @@ async function planSave(name, { upserts, deletes }, who) {
       };
     }),
   );
-  return { Model, writes, removed: readList(deletes, name).map(String) };
+  return { Model, writes, changes, removed: readList(deletes, name).map(String) };
 }
 
-// Validates everything before writing, so a bad item can't leave a half-finished save.
+// Resolves to a commit function. Validates everything before writing, so a bad item can't leave a half-finished save.
 export async function saveRecords({ ownerId, editor, collections, changes }) {
   const who = { ownerId, editor };
   const plans = await Promise.all(
@@ -61,5 +63,6 @@ export async function saveRecords({ ownerId, editor, collections, changes }) {
         ...(!editor._id.equals(ownerId) && { 'addedBy.id': editor.id }),
       });
     }
+    return plans.flatMap((plan) => plan.changes);
   };
 }

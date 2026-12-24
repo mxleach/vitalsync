@@ -93,7 +93,7 @@ function Day({ day, only, isPicked, isFuture, onSelect }) {
 export default function MonthGrid({
   month,
   only,
-  picked,
+  isPicked,
   selecting,
   gridProps,
   onSelect,
@@ -117,7 +117,7 @@ export default function MonthGrid({
           <Day
             day={day}
             only={only}
-            isPicked={Boolean(picked) && picked.start <= day && day <= picked.end}
+            isPicked={isPicked(day)}
             isFuture={selecting && day > dayKey(now)}
             onSelect={onSelect}
           />

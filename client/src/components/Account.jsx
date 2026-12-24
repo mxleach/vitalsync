@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useTracker } from '@/hooks/useTracker';
 import { api, LOCAL_ONLY } from '@/lib/api';
+import { refreshDevice } from '@/lib/push';
 import { Field } from './Field';
 
 const SYNC_TEXT = {
@@ -57,6 +58,7 @@ function ChangePassword({ onDone }) {
     e.preventDefault();
     try {
       await api.changePassword(form);
+      await refreshDevice().catch(() => {}); // this device stays logged in, so keep it on
       notify('Password changed. Other devices were logged out.');
       onDone();
     } catch (problem) {
